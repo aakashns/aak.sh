@@ -3,7 +3,7 @@
 [aak.sh](https://aak.sh), the landing page that lists every project in this repo.
 
 It's a single plain HTML page, [`site/public/index.html`](site/public/index.html), with no build step.
-[`site/Caddyfile`](site/Caddyfile) serves it, and sends www.aak.sh and unknown paths to the homepage.
+[`deploy/Caddyfile`](deploy/Caddyfile) serves it, and sends www.aak.sh and unknown paths to the homepage.
 
 To preview it locally, with live reload: `npx live-server site/public --port=8788`
 
@@ -19,8 +19,7 @@ Add a card to `index.html` with the project's icon and its description from the
 - `site/images/render.sh` renders `social.png` (the link preview) from `site/images/social.html`.
   Re-run it when you change the artwork or the headline.
 
-## Deploying
+## Deployment
 
-The server pulls main into `/srv/aak.sh`. Changes to the page go live on the next pull.
-When `site/Caddyfile` changes, copy its blocks into the server's main Caddyfile, check it with
-`caddy validate --config /etc/caddy/Caddyfile`, and reload Caddy.
+The shared [aak.sh deployment](deploy/README.md) serves this site
+directly from `site/public`. No build or service restart is needed for static edits.

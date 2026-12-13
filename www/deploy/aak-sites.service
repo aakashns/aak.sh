@@ -1,0 +1,14 @@
+[Unit]
+Description=Caddy for aak.sh project sites
+Wants=aak-dui.service
+After=aak-dui.service
+
+[Service]
+WorkingDirectory=%h/prod/aak.sh
+ExecStart=/usr/bin/caddy run --config www/deploy/Caddyfile
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

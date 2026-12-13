@@ -6,14 +6,18 @@ T3_APP_URL=https://t3.codes/mobile # T3 Code's phone app, in the App Store or Go
 T3_DESKTOP_URL=https://t3.codes/download # T3 Code's desktop app
 T3_SETTINGS=.t3/userdata/settings.json # in your home folder
 T3_LOGIN=.t3/userdata/secrets/cloud-cli-oauth-token.bin # in your home folder: T3 Connect's login
-PROJECTS_DIR=work # in your home folder, where T3 Code adds projects
+PROJECTS_DIR=dev # in your home folder, where T3 Code adds projects
 
-# make_projects_dir: makes ~/PROJECTS_DIR, for your projects, whether or not
-# T3 Code installs. Runs as your user.
-make_projects_dir() {
-  step "Make ~/$PROJECTS_DIR, for your projects"
-  [[ -d $HOME/$PROJECTS_DIR ]] || run mkdir -p "$HOME/$PROJECTS_DIR"
-  ok "Your projects go in ~/$PROJECTS_DIR."
+# Run as the user, even if T3 Code isn't installed. Existing checkouts stay
+# where they are so open projects and linked worktrees keep working.
+make_project_dirs() {
+  step "Make ~/$PROJECTS_DIR, ~/prod and ~/bin"
+  local dir
+  for dir in "$HOME/$PROJECTS_DIR" "$HOME/prod" "$HOME/bin"; do
+    [[ -d $dir ]] || run mkdir -p "$dir"
+    [[ -O $dir && -w $dir && -x $dir ]] || fail "$dir must be owned and writable by $(id -un)."
+  done
+  ok "Develop in ~/$PROJECTS_DIR, deploy from ~/prod and install commands in ~/bin."
 }
 
 # enable_linger USER: has systemd start USER's services at boot, and keep them
@@ -126,7 +130,8 @@ t3_settings() {
   fi
   # shellcheck disable=SC2016,SC2088 # $pi and $opencode are jq's; ~ is for T3 Code
   new=$(jq --arg dir "~/$PROJECTS_DIR" --argjson pi "$pi" --argjson opencode "$opencode" '
-    .addProjectBaseDirectory //= $dir
+    if .addProjectBaseDirectory == "~/work" then .addProjectBaseDirectory = $dir
+    else .addProjectBaseDirectory //= $dir end
     | .defaultThreadEnvMode //= "worktree"
     | .storageCleanup //= {worktreeAfterDays: 2, worktreeOnMerge: true, worktreeOnDelete: true,
         browserArtifactsAfterDays: 7, logsAfterDays: 7}

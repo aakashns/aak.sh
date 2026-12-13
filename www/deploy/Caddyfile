@@ -1,0 +1,111 @@
+{
+	admin off
+	auto_https off
+	default_bind 127.0.0.1
+	http_port 44180
+}
+
+# Cloudflare Tunnel supplies the original Host and scheme. Only named hosts
+# import these rules. Unknown hosts get a 404 from the fallback below.
+(site) {
+	@insecure header X-Forwarded-Proto http
+	redir @insecure https://{host}{uri} 308
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	# Preserve sample addresses in docs and terminal output through Cloudflare.
+	header ?Cache-Control no-transform
+}
+
+(static) {
+	import site
+	root * ./{args[0]}/site/public
+	file_server
+}
+
+(not_found) {
+	handle_errors 404 {
+		rewrite * /404.html
+		file_server
+	}
+}
+
+http://aak.sh {
+	import static www
+	header Cache-Control "no-cache, no-transform"
+	handle_errors 404 {
+		redir / temporary
+	}
+}
+
+http://www.aak.sh {
+	redir https://aak.sh{uri} permanent
+}
+
+http://collager.aak.sh {
+	import static collager
+	header Cache-Control "no-cache, no-transform"
+}
+
+http://deaddict.aak.sh {
+	import static deaddict
+}
+
+http://dui.aak.sh {
+	header /install.sh Cache-Control "no-cache, no-transform"
+	import site
+	reverse_proxy 127.0.0.1:44200
+}
+
+http://logspace.aak.sh {
+	header /install.sh Cache-Control "no-cache, no-transform"
+	import site
+	root * ./logspace/site/dist
+	header /install.sh Content-Type "text/plain; charset=utf-8"
+	file_server
+	import not_found
+}
+
+http://mailmenu.aak.sh {
+	import static mailmenu
+}
+
+http://modeltrack.aak.sh {
+	import static modeltrack
+	header Referrer-Policy strict-origin-when-cross-origin
+}
+
+http://rembox.aak.sh {
+	import static rembox
+	header Referrer-Policy strict-origin-when-cross-origin
+	header /install.sh {
+		Content-Type "text/plain; charset=utf-8"
+		Cache-Control "public, max-age=300, no-transform"
+	}
+	import not_found
+}
+
+http://screentimer.aak.sh {
+	import static screentimer
+}
+
+http://writui.aak.sh {
+	header /install.sh Cache-Control "no-cache, no-transform"
+	import static writui
+	import not_found
+}
+
+http://logspace.app, http://www.logspace.app {
+	redir https://logspace.aak.sh{uri} temporary
+}
+
+http://rembox.aakashns.com {
+	redir https://rembox.aak.sh{uri} temporary
+}
+
+http://writui.com, http://www.writui.com {
+	redir https://writui.aak.sh{uri} temporary
+}
+
+http:// {
+	respond 404
+}

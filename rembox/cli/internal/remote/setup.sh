@@ -21,8 +21,8 @@
 #     rembox the name and the port; see add_user and ask_port.
 #
 #   setup.sh home GIT_NAME GIT_EMAIL PORT TIMEZONE [LOCALE...]
-#     As USER, on PORT, which shows that both work: makes ~/work, for USER's
-#     projects, sets up zsh and Zellij for USER, logs gh in to GitHub, if USER
+#     As USER, on PORT, which shows that both work: makes ~/dev, ~/prod and
+#     ~/bin, sets up zsh and Zellij for USER, logs gh in to GitHub, if USER
 #     likes, and sets the name and email for git commits, from GitHub, or if
 #     gh isn't logged in, GIT_NAME and GIT_EMAIL, from git on your Mac (either
 #     may be empty), installs the latest bun, Node, Python and Rust, or asks to
@@ -82,7 +82,7 @@ main() {
   home)
     (($# >= 5)) || fail "Usage: setup.sh home GIT_NAME GIT_EMAIL PORT TIMEZONE [LOCALE...]"
     local port=$4 tz=$5
-    make_projects_dir
+    make_project_dirs
     setup_zsh
     setup_zellij
     setup_github

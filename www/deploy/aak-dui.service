@@ -1,0 +1,13 @@
+[Unit]
+Description=dui documentation and component registry
+
+[Service]
+Type=exec
+Environment=HOST=127.0.0.1 PORT=44200
+ExecStart=%h/bin/dui start
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
