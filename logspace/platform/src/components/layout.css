@@ -40,6 +40,15 @@
     gap: 0.25rem;
   }
 
+  .nav-link {
+    margin-inline: 0.5rem;
+    font-size: 0.875rem;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
   main {
     max-width: var(--content-width);
     margin-inline: auto;
