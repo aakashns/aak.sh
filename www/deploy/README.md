@@ -45,7 +45,12 @@ serves an old asset, purge that URL from the zone cache.
 ## First installation
 
 1. Set up a rembox user with lingering enabled. Install cloudflared in
-   `~/bin`. Clone only main, then run the two builds and the dui install
+   `~/bin` and [Caddy's stable Debian/Ubuntu package](https://caddyserver.com/docs/install#debian-ubuntu-raspbian)
+   for `/usr/bin/caddy`. The package starts a system service. On a fresh host,
+   disable it with `sudo systemctl disable --now caddy` because `aak-sites`
+   runs its own instance.
+
+   Clone only main, then run the two builds and the dui install
    command above from the repo root.
 
    ```sh

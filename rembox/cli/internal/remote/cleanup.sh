@@ -103,8 +103,9 @@ cleanup_script() {
   echo "# rembox's daily cleanup. Written by rembox setup, which rewrites it."
   echo '# rembox-cleanup.timer runs it. To run it now: systemctl --user start rembox-cleanup'
   echo 'set -uo pipefail'
-  declare -f cleanup_all cleanup_tunnels quick_tunnel_port cleanup_listener_pids cleanup_playwright \
-    cleanup_stop cleanup_containers cleanup_caches
+  declare -f cleanup_all cleanup_tunnels quick_tunnel_port cleanup_opentunnel \
+    cleanup_dev_servers cleanup_listener_pids cleanup_playwright cleanup_stop \
+    cleanup_containers cleanup_caches
   # shellcheck disable=SC2016 # "$@" is the script's
   echo 'cleanup_all "$@"'
 }
@@ -113,7 +114,7 @@ cleanup_script() {
 # fails if any did, saying which.
 cleanup_all() {
   local part status=0
-  for part in cleanup_tunnels cleanup_containers cleanup_playwright cleanup_caches; do
+  for part in cleanup_tunnels cleanup_opentunnel cleanup_containers cleanup_playwright cleanup_caches; do
     if ! "$part"; then
       echo "$part failed" >&2
       status=1
@@ -125,14 +126,28 @@ cleanup_all() {
 # cf runs cloudflared as a child. Match only Quick Tunnels to local dev
 # servers, never named tunnels (tunnel run). Keep command lines out of logs.
 quick_tunnel_port() {
+  local url
   [[ ${1-} != --no-autoupdate ]] || shift
-  [[ ${1-} == tunnel && ${2-} == --url &&
-    ${3-} =~ ^https?://(127\.0\.0\.1|localhost|\[::1\]):([0-9]{1,5})/?$ ]] || return 1
-  echo "${BASH_REMATCH[2]}"
+  [[ $# -ge 3 && $1 == tunnel && $2 == --url ]] || return 1
+  url=$3
+  shift 3
+  # A named tunnel can put "run NAME" after --url. Accept only cf's flags.
+  while (($#)); do
+    [[ $# -ge 2 && ($1 == --loglevel || $1 == --allowed-mail) ]] || return 1
+    shift 2
+  done
+  [[ $url =~ ^(https?)://(127\.0\.0\.1|localhost|\[::1\])(:([0-9]{1,5}))?/?$ ]] || return 1
+  if [[ -n ${BASH_REMATCH[4]-} ]]; then
+    echo "${BASH_REMATCH[4]}"
+  elif [[ ${BASH_REMATCH[1]} == https ]]; then
+    echo 443
+  else
+    echo 80
+  fi
 }
 
 cleanup_tunnels() {
-  local pid port args=() tunnels=() ports=() pids
+  local pid port args=() tunnels=() ports=()
   while read -r pid; do
     mapfile -d '' -t args 2>/dev/null <"/proc/$pid/cmdline" || continue
     if port=$(quick_tunnel_port "${args[@]:1}"); then
@@ -142,13 +157,34 @@ cleanup_tunnels() {
   done < <(pgrep -u "$(id -u)" -x cloudflared)
   ((${#ports[@]} > 0)) || return 0
   cleanup_stop "${tunnels[@]}"
+  cleanup_dev_servers "${ports[@]}"
+}
+
+# Earlier releases installed OpenTunnel. Keep closing those routes on upgrade.
+cleanup_opentunnel() {
+  local bin=$HOME/.local/bin/opentunnel routes name target ports=() status=0
+  [[ -x $bin ]] || return 0
+  routes=$("$bin" route list) || return 1
+  while read -r name target; do
+    "$bin" route remove "$name" || status=1
+    if [[ $target =~ ^(127\.0\.0\.1|localhost|\[::1\]):([0-9]+)$ ]]; then
+      ports+=("${BASH_REMATCH[2]}")
+    fi
+  done < <(awk '$2 == "→" { sub(/\..*/, "", $1); print $1, $3 }' <<<"$routes")
+  ((${#ports[@]} == 0)) || cleanup_dev_servers "${ports[@]}" || status=1
+  return "$status"
+}
+
+# Give dev servers that restart their listeners three tries to stop.
+cleanup_dev_servers() {
+  local pids
   for _ in 1 2 3; do
-    mapfile -t pids < <(cleanup_listener_pids "${ports[@]}")
+    mapfile -t pids < <(cleanup_listener_pids "$@")
     ((${#pids[@]} > 0)) || return 0
     ps -o pid=,comm= -p "${pids[*]}" | sed 's/^ */Stopping /'
     cleanup_stop "${pids[@]}"
   done
-  mapfile -t pids < <(cleanup_listener_pids "${ports[@]}")
+  mapfile -t pids < <(cleanup_listener_pids "$@")
   ((${#pids[@]} == 0))
 }
 
