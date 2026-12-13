@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://modeltrack.aak.sh/sitemap.xml
