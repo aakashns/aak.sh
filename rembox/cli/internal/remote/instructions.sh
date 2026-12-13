@@ -57,14 +57,15 @@ agent_instructions() {
 - Develop in ~/dev. Keep only main in ~/prod. Deploy only after the PR merges.
 - Install user-owned binaries in ~/bin. It’s on PATH and needs no sudo.
 - Bind dev servers to 127.0.0.1. For the user to test one, e.g. on their phone:
-  - run \`opentunnel route add PORT\` and share the https link it prints
+  - run \`cf tunnels quick-start http://127.0.0.1:PORT\` and share the public HTTPS link it prints
   - allow its host in the dev server if needed, like Vite's server.allowedHosts
-  - run \`opentunnel route remove NAME\` when done
+  - stop the Quick Tunnel and dev server when done
+- For production, use systemd services on localhost and a named Cloudflare Tunnel for your domains.
 - ufw blocks every other port. Don't change ufw, sshd, fail2ban or T3 Code service.
 - Run \`psql\` to access postgres as a superuser, then create per-project user & database(s)
 - Use the installed \`playwright\` with Chromium for browser testing. Clean up when done.
 - Use \`podman\` (rootless) for containers, and \`cf\` for Cloudflare.
-- Every day at 4 AM, a cleanup removes opentunnel routes & stops their dev servers, and containers.
+- Every day at 4 AM, a cleanup stops Quick Tunnels, their dev servers and containers.
 - \`gh\` is logged in to GitHub. Work on branches; never force-push the default branch.
 - Never print, log or commit secrets (~/.codex, ~/.claude, ~/.pi, ~/.local, ~/.config, ~/.t3)
 END

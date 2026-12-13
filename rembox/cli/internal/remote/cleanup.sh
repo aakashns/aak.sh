@@ -1,8 +1,8 @@
 # cleanup.sh: keeps the server from running out of CPU, memory or disk. A
 # systemd timer of your user's runs rembox's cleanup every day at 4 AM, your
-# Mac's time: it removes opentunnel's routes and stops the dev servers behind
+# Mac's time: it stops Quick Tunnels and the dev servers behind
 # them, stops Playwright's browsers and every container, and prunes caches.
-# Servers you run yourself, without a route, keep running. The rest clean up after
+# Servers you run yourself, without a Quick Tunnel, keep running. The rest clean up after
 # themselves, as setup sets them to: T3 Code deletes old worktrees and logs
 # (see t3_settings), apt its downloads and unused packages (see
 # setup_auto_upgrades), and journald keeps its logs under JOURNAL_MAX.
@@ -91,7 +91,7 @@ setup_cleanup() {
       return
     fi
   fi
-  ok "Every day at 4 AM ($tz), rembox removes opentunnel's routes and stops the dev servers behind them, stops Playwright's browsers and containers, and prunes caches. To run it now: systemctl --user start rembox-cleanup"
+  ok "Every day at 4 AM ($tz), rembox stops Quick Tunnels and the dev servers behind them, stops Playwright's browsers and containers, and prunes caches. To run it now: systemctl --user start rembox-cleanup"
   checklist ok "Cleans up daily at 4 AM ($tz)"
 }
 
@@ -103,7 +103,7 @@ cleanup_script() {
   echo "# rembox's daily cleanup. Written by rembox setup, which rewrites it."
   echo '# rembox-cleanup.timer runs it. To run it now: systemctl --user start rembox-cleanup'
   echo 'set -uo pipefail'
-  declare -f cleanup_all cleanup_tunnels cleanup_listener_pids cleanup_playwright \
+  declare -f cleanup_all cleanup_tunnels quick_tunnel_port cleanup_listener_pids cleanup_playwright \
     cleanup_stop cleanup_containers cleanup_caches
   # shellcheck disable=SC2016 # "$@" is the script's
   echo 'cleanup_all "$@"'
@@ -122,34 +122,34 @@ cleanup_all() {
   return "$status"
 }
 
-# cleanup_tunnels: removes every opentunnel route, so no dev server stays
-# public, and stops the dev servers they led to: what listens on a route's
-# port on this server. The tunnel stays connected, for the next route.
-# `opentunnel route list` shows each route as
-# "NAME.TUNNEL.opentunnel.xyz  →  127.0.0.1:PORT". A program that restarts its
-# server when it stops gets 3 tries; it fails if one is still listening after
-# them. Says what it stops by ID and name only, as a command line can hold a
-# secret.
+# cf runs cloudflared as a child. Match only Quick Tunnels to local dev
+# servers, never named tunnels (tunnel run). Keep command lines out of logs.
+quick_tunnel_port() {
+  [[ ${1-} != --no-autoupdate ]] || shift
+  [[ ${1-} == tunnel && ${2-} == --url &&
+    ${3-} =~ ^https?://(127\.0\.0\.1|localhost|\[::1\]):([0-9]{1,5})/?$ ]] || return 1
+  echo "${BASH_REMATCH[2]}"
+}
+
 cleanup_tunnels() {
-  local bin=$HOME/.local/bin/opentunnel routes name target ports=() pids status=0
-  [[ -x $bin ]] || return 0
-  routes=$("$bin" route list) || return 1
-  while read -r name target; do
-    "$bin" route remove "$name" || status=1
-    if [[ $target =~ ^(127\.0\.0\.1|localhost|\[::1\]):([0-9]+)$ ]]; then
-      ports+=("${BASH_REMATCH[2]}")
+  local pid port args=() tunnels=() ports=() pids
+  while read -r pid; do
+    mapfile -d '' -t args 2>/dev/null <"/proc/$pid/cmdline" || continue
+    if port=$(quick_tunnel_port "${args[@]:1}"); then
+      tunnels+=("$pid")
+      ports+=("$port")
     fi
-  done < <(awk '$2 == "→" { sub(/\..*/, "", $1); print $1, $3 }' <<<"$routes")
-  ((${#ports[@]} > 0)) || return "$status"
+  done < <(pgrep -u "$(id -u)" -x cloudflared)
+  ((${#ports[@]} > 0)) || return 0
+  cleanup_stop "${tunnels[@]}"
   for _ in 1 2 3; do
     mapfile -t pids < <(cleanup_listener_pids "${ports[@]}")
-    ((${#pids[@]} > 0)) || return "$status"
+    ((${#pids[@]} > 0)) || return 0
     ps -o pid=,comm= -p "${pids[*]}" | sed 's/^ */Stopping /'
     cleanup_stop "${pids[@]}"
   done
   mapfile -t pids < <(cleanup_listener_pids "${ports[@]}")
-  ((${#pids[@]} == 0)) || status=1
-  return "$status"
+  ((${#pids[@]} == 0))
 }
 
 # cleanup_listener_pids PORT...: prints the IDs of your processes listening on

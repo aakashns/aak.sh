@@ -48,8 +48,8 @@ Get a server ready for development, securely. rembox setup:
   4. Installs AI coding agents and sets up remote access
      - installs & sets up Claude Code, Codex, OpenCode, and Pi coding agents
      - installs Playwright with Chromium, so agents can do browser testing
-     - installs opentunnel, so agents can share dev server links on your
-       phone
+     - sets up Cloudflare so agents can configure domains and serve websites
+       and apps
      - installs T3 Code and enables T3 Connect to let you code from your phone
 
 To reach a program on the server, like a dev server or database, forward its
@@ -62,12 +62,12 @@ If the server has only IPv6, setup has it look up names with public DNS64
 resolvers, from nat64.net and Trex, so it reaches sites with only IPv4, like
 GitHub, through their NAT64 gateways. If it has IPv4, setup undoes that.
 
-To test a dev server on your phone, have an agent run 'opentunnel route add
-PORT', which prints a public https link to it.
+To test a dev server on your phone, have an agent run 'cf tunnels quick-start
+http://127.0.0.1:PORT'. Anyone with the link can open it. No login is needed.
 
-Every day at 4 AM, your time, a cleanup removes opentunnel's routes and stops
-the dev servers they lead to, stops Playwright's browsers and Podman
-containers, and prunes caches. Servers without a route keep running. T3
+Every day at 4 AM, your time, a cleanup stops Quick Tunnels and their dev
+servers, stops Playwright's browsers and Podman containers, and prunes
+caches. Servers without a Quick Tunnel keep running. T3
 Code deletes worktrees once their pull request merges, or their thread is
 deleted or idle for 2 days, unless they have uncommitted changes. apt deletes
 its downloads and unused packages, and the journal stays under 500 MB. To run
