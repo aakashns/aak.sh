@@ -40,6 +40,8 @@ const LABELS: Record<SiteConfigField, string> = {
   siteDescription: 'Site description',
   heroHeading: 'Home page heading',
   heroSubheading: 'Home page subheading',
+  aboutEnabled: 'Enable About page',
+  aboutText: 'About text',
   logo: 'Logo',
   darkLogo: 'Dark theme logo',
   icon: 'Icon',
@@ -103,6 +105,7 @@ export function BrandingPage(props: BrandingPageProps): Html {
       ) : null}
       <form method="post" action={urls.admin.branding()} enctype="multipart/form-data">
         <FieldGroup>
+          <h2>Site</h2>
           <TextField
             {...field('siteTitle')}
             hint="Shown in browser tabs, link previews, and the RSS feed, as the posts’ author, and in the navbar when there’s no logo."
@@ -115,12 +118,6 @@ export function BrandingPage(props: BrandingPageProps): Html {
             {...field('siteDescription')}
             rows={2}
             hint="For search results and link previews of pages without a description of their own."
-          />
-          <TextField {...field('heroHeading')} hint="At the top of the home page. Can be empty." />
-          <TextareaField
-            {...field('heroSubheading')}
-            rows={2}
-            hint="Below the heading. Can be empty."
           />
           <ImageField
             kind="logo"
@@ -149,6 +146,13 @@ export function BrandingPage(props: BrandingPageProps): Html {
             checkered
             removable={images.icon !== undefined}
           />
+          <h2>Home Page</h2>
+          <TextField {...field('heroHeading')} hint="At the top of the home page. Can be empty." />
+          <TextareaField
+            {...field('heroSubheading')}
+            rows={2}
+            hint="Below the heading. Can be empty."
+          />
           <ImageField
             kind="bannerImage"
             label={LABELS.bannerImage}
@@ -169,6 +173,20 @@ export function BrandingPage(props: BrandingPageProps): Html {
           <TextField
             {...field('bannerImageAlt')}
             hint="Describes the banner image for people who can’t see it."
+          />
+          <h2>About Page</h2>
+          <Field orientation="horizontal">
+            <Checkbox
+              id="config-aboutEnabled"
+              name="aboutEnabled"
+              checked={values.aboutEnabled === 'on'}
+            />
+            <FieldLabel for="config-aboutEnabled">{LABELS.aboutEnabled}</FieldLabel>
+          </Field>
+          <TextareaField
+            {...field('aboutText')}
+            rows={8}
+            hint="Shown at /about when enabled. Turning it off keeps your text."
           />
           <div class="actions">
             <Button type="submit">Save</Button>

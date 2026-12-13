@@ -12,7 +12,7 @@ import resetCss from './reset.css' with { type: 'text' }
 import { SiteLogo } from './site-logo.tsx'
 import { stylesheet } from './stylesheet.ts'
 import themeCss from './theme.css' with { type: 'text' }
-import { BUTTON_STYLES } from './ui/button.tsx'
+import { Button, BUTTON_STYLES } from './ui/button.tsx'
 
 // What every page inlines before its own styles: the reset, the theme, and the navbar's, with
 // its buttons. The page gets it from Assets, which embeds the heading font (see
@@ -146,6 +146,11 @@ export function Document(props: DocumentProps): Html {
                   <SiteLogo site={site} height="1.2rem" />
                 </a>
                 <div class="nav-actions">
+                  {site.aboutEnabled === 'on' ? (
+                    <Button href={urls.about()} variant="ghost" size="sm">
+                      About
+                    </Button>
+                  ) : null}
                   {page.admin ? <ComposeLink /> : null}
                   <ThemeToggle />
                   {navActions}

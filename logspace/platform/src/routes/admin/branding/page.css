@@ -2,6 +2,16 @@
  * The site's branding, at /admin/branding (see page.tsx).
  */
 @layer components {
+  .admin-page form h2 {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+
+  .admin-page form h2:not(:first-child) {
+    border-top: 1px solid var(--border);
+    padding-top: 1.5rem;
+  }
+
   /* One of the site's images, as it is now: on a checkerboard, or for the banner, by itself. */
   .image-preview {
     width: auto;

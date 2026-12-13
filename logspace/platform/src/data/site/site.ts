@@ -21,6 +21,8 @@ export interface SiteText {
   // The introduction at the top of the home page. Either can be empty.
   readonly heroHeading: string
   readonly heroSubheading: string
+  readonly aboutEnabled: string
+  readonly aboutText: string
   // Describes the banner image, for people who can't see it. Needed when there's one.
   readonly bannerImageAlt: string
 }
@@ -120,6 +122,8 @@ export type SavedSiteConfig = Omit<SiteConfig, RequiredSetting> &
 export const DEFAULT_SITE_CONFIG: SavedSiteConfig = {
   heroHeading: 'Hello, world!',
   heroSubheading: 'Welcome to my LogSpace.',
+  aboutEnabled: '',
+  aboutText: '',
   bannerImageAlt: '',
 }
 
@@ -127,6 +131,8 @@ export const TEXT_SETTINGS = [
   ...REQUIRED_SETTINGS,
   'heroHeading',
   'heroSubheading',
+  'aboutEnabled',
+  'aboutText',
   'bannerImageAlt',
 ] as const satisfies readonly (keyof SiteText)[]
 
@@ -164,6 +170,8 @@ const decodeSiteText = Schema.decodeUnknownResult(
     siteDescription: required('The site needs a description'),
     heroHeading: Schema.String,
     heroSubheading: Schema.String,
+    aboutEnabled: Schema.Literals(['', 'on']),
+    aboutText: Schema.String,
     bannerImageAlt: Schema.String,
   }),
   { errors: 'all' },

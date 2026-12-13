@@ -45,6 +45,8 @@ const showBranding = adminOnly((session) =>
       siteDescription: saved.siteDescription ?? '',
       heroHeading: saved.heroHeading,
       heroSubheading: saved.heroSubheading,
+      aboutEnabled: saved.aboutEnabled,
+      aboutText: saved.aboutText,
       bannerImageAlt: saved.bannerImageAlt,
     }
     let response = yield* brandingPage({ values, saved: session.flash === 'configSaved' })
@@ -82,10 +84,9 @@ const saveBranding = adminOnly((session) =>
   }),
 )
 
-// The submitted settings, trimmed, with line breaks (which browsers send as \r\n from a
-// textarea) turned into spaces, since every setting is shown on one line. The site URL loses a
-// trailing slash.
+// Only the About page keeps line breaks.
 function readConfigForm(form: FormData): SiteText {
+  let about = form.get('aboutText')
   let text = (name: keyof SiteText) => {
     let value = form.get(name)
     return typeof value === 'string' ? value.replace(/\s*[\r\n]+\s*/g, ' ').trim() : ''
@@ -96,6 +97,8 @@ function readConfigForm(form: FormData): SiteText {
     siteDescription: text('siteDescription'),
     heroHeading: text('heroHeading'),
     heroSubheading: text('heroSubheading'),
+    aboutEnabled: form.get('aboutEnabled') === 'on' ? 'on' : '',
+    aboutText: typeof about === 'string' ? about.trim().replaceAll('\r\n', '\n') : '',
     bannerImageAlt: text('bannerImageAlt'),
   }
 }

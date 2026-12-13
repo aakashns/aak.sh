@@ -15,9 +15,13 @@ export function escapeXml(text: string): string {
 }
 
 // sitemap.xml lists the home page and every post, each with the date it last changed.
-export function createSitemap(posts: readonly Post[], { siteUrl }: SiteConfig): string {
+export function createSitemap(
+  posts: readonly Post[],
+  { siteUrl, aboutEnabled }: SiteConfig,
+): string {
   let pages = [
     { path: urls.home(), lastmod: posts[0]?.date },
+    ...(aboutEnabled === 'on' ? [{ path: urls.about(), lastmod: undefined }] : []),
     ...posts.map((post) => ({ path: urls.post(post.id), lastmod: post.date })),
   ]
   let entries = pages.map(

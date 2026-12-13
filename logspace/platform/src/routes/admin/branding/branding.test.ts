@@ -515,3 +515,19 @@ describe('behind a reverse proxy', () => {
     ).toBe(403)
   })
 })
+
+it('publishes About only while enabled and keeps the draft', async () => {
+  expect((await app.fetch('/about')).status).toBe(404)
+  let aboutText = 'Hello\r\n<reader>'
+  await save(configForm({ aboutEnabled: 'on', aboutText }))
+  let html = await (await app.fetch('/about')).text()
+  expect(html).toContain('Hello<br>&lt;reader&gt;')
+  expect(html).toContain('← Back to Home')
+  expect(await (await app.fetch('/posts/t83tytis1i')).text()).toContain('← Back to Home')
+  expect(await (await app.fetch('/')).text()).toContain('href="/about"')
+  expect(await (await app.fetch('/sitemap.xml')).text()).toContain('https://example.com/about')
+  await save(configForm({ aboutText }))
+  expect((await app.fetch('/about')).status).toBe(404)
+  expect(await (await app.fetch('/')).text()).not.toContain('href="/about"')
+  expect((await savedConfig()).aboutText).toBe('Hello\n<reader>')
+})
