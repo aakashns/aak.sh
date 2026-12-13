@@ -179,8 +179,24 @@ setup_cloudflare() {
     checklist warn "cf didn't install"
     return
   fi
-  ok "cf $have is installed. To log in to Cloudflare: cf auth login --no-browser"
-  checklist ok "cf $have, Cloudflare's CLI"
+  ok "cf $have is installed."
+  if ! "$bin/cf" auth whoami --json 2>/dev/null | jq -e '.authenticated == true' >/dev/null; then
+    info "Cloudflare's CLI lets you manage domains, DNS records,
+    Workers, R2 storage and more."
+    info "Coding agents running as you can use this login too."
+    if ! confirm "Log in to Cloudflare now?"; then
+      ok "To log in later: cf auth login --no-browser"
+      checklist ok "cf $have, Cloudflare's CLI"
+      return
+    fi
+    if ! at_terminal "$bin/cf" auth login --no-browser; then
+      warn "cf couldn't log in. To try again: cf auth login --no-browser"
+      checklist warn "cf $have installed, but Cloudflare login failed"
+      return
+    fi
+  fi
+  ok "cf is logged in to Cloudflare."
+  checklist ok "cf $have logged in to Cloudflare"
 }
 
 # cf_version CF: the version of cf at CF, like 1.0.0-rc.5, with its prerelease,
