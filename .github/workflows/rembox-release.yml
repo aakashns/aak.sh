@@ -61,6 +61,8 @@ jobs:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
           go-version-file: rembox/cli/go.mod
@@ -73,8 +75,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes=$(bash "$GITHUB_WORKSPACE/.github/release-notes.sh" rembox)
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "$TAG" --latest=false --notes "REMBOX ${TAG#rembox-v}" -- dist/rembox-* dist/SHA256SUMS
+            --title "$TAG" --latest=false --notes "$notes" -- dist/rembox-* dist/SHA256SUMS
 
   # Installs the new release with install.sh, as a user would, and checks it.
   smoke-test:
