@@ -1,3 +1,4 @@
+const { groups, features, defaults } = globalThis.deaddictYoutube;
 const main = document.querySelector("main");
 const pause = document.querySelector("#pause");
 const summary = document.querySelector("footer span");
