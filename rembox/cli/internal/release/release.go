@@ -160,6 +160,17 @@ func (c *Client) Latest(ctx context.Context) (string, error) {
 	return tag, nil
 }
 
+func (c *Client) releaseTag(tag string) string {
+	if c.APIURL != "" {
+		return "rembox-" + tag
+	}
+	return tag
+}
+
+func (c *Client) NotesURL(tag string) string {
+	return c.BaseURL + "/tag/" + url.PathEscape(c.releaseTag(tag))
+}
+
 // FetchBinary downloads the rembox binary for a tag and platform and checks it
 // against the release's SHA256SUMS.
 func (c *Client) FetchBinary(ctx context.Context, tag, goos, goarch string) ([]byte, error) {
@@ -167,10 +178,7 @@ func (c *Client) FetchBinary(ctx context.Context, tag, goos, goarch string) ([]b
 		return nil, fmt.Errorf("not a release tag: %q", tag)
 	}
 	asset := AssetName(goos, goarch)
-	if c.APIURL != "" {
-		tag = "rembox-" + tag
-	}
-	dir := c.BaseURL + "/download/" + url.PathEscape(tag) + "/"
+	dir := c.BaseURL + "/download/" + url.PathEscape(c.releaseTag(tag)) + "/"
 
 	sums, err := c.get(ctx, dir+"SHA256SUMS", maxChecksumsBytes)
 	if err != nil {

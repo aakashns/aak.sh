@@ -60,6 +60,7 @@ func runUpgrade(a *App, args []string) error {
 		return fmt.Errorf("can't replace %s; run it as a user who can, e.g. sudo rembox upgrade", exe)
 	}
 
+	fmt.Fprintln(a.Stdout, "What's new:", a.Releases.NotesURL(tag))
 	if !a.confirm(fmt.Sprintf("Replace %s with rembox %s?", exe, latest), false) {
 		fmt.Fprintln(a.Stdout, "Upgrade cancelled.")
 		return nil

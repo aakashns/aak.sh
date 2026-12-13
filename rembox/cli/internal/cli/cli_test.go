@@ -195,7 +195,7 @@ func TestUpgradeConfirmed(t *testing.T) {
 		t.Errorf("installed binary = %q", got)
 	}
 	out := ta.stdout.String()
-	for _, want := range []string{"0.1.0 -> 0.2.0", "[y/N]", "Upgraded rembox to 0.2.0"} {
+	for _, want := range []string{"0.1.0 -> 0.2.0", "What's new: " + ta.Releases.BaseURL + "/tag/v0.2.0", "[y/N]", "Upgraded rembox to 0.2.0"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q:\n%s", want, out)
 		}

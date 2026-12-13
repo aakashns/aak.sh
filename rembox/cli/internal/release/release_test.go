@@ -22,6 +22,14 @@ func newTestClient(t *testing.T) (*Client, *releasetest.Server) {
 	return c, srv
 }
 
+func TestNotesURL(t *testing.T) {
+	t.Setenv(BaseURLEnv, "")
+	t.Setenv("REMBOX_RELEASES_API_URL", "")
+	if got := NewClient().NotesURL("v0.2.0"); got != DefaultBaseURL+"/tag/rembox-v0.2.0" {
+		t.Errorf("unexpected release notes URL: %s", got)
+	}
+}
+
 func TestLatest(t *testing.T) {
 	c, srv := newTestClient(t)
 	ctx := context.Background()
