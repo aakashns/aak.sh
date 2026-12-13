@@ -181,7 +181,9 @@ setup_cloudflare() {
   fi
   ok "cf $have is installed."
   if ! "$bin/cf" auth whoami --json 2>/dev/null | jq -e '.authenticated == true' >/dev/null; then
-    info "cf shows a link and a one-time code. Approve the request in your browser. Coding agents running as you can use this login too."
+    info "Cloudflare's CLI lets you manage domains, DNS records,
+    Workers, R2 storage and more."
+    info "Coding agents running as you can use this login too."
     if ! confirm "Log in to Cloudflare now?"; then
       ok "To log in later: cf auth login --no-browser"
       checklist ok "cf $have, Cloudflare's CLI"
