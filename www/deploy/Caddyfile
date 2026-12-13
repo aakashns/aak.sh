@@ -12,6 +12,9 @@
 	redir @insecure https://{host}{uri} 308
 	encode zstd gzip
 	header X-Content-Type-Options nosniff
+	# Preserve sample addresses in docs and terminal output through Cloudflare.
+	header Cache-Control no-transform
+	header /install.sh Cache-Control "no-cache, no-transform"
 }
 
 (static) {
@@ -29,7 +32,7 @@
 
 http://aak.sh {
 	import static www
-	header Cache-Control no-cache
+	header Cache-Control "no-cache, no-transform"
 	handle_errors 404 {
 		redir / temporary
 	}
@@ -41,7 +44,7 @@ http://www.aak.sh {
 
 http://collager.aak.sh {
 	import static collager
-	header Cache-Control no-cache
+	header Cache-Control "no-cache, no-transform"
 }
 
 http://deaddict.aak.sh {
@@ -75,7 +78,7 @@ http://rembox.aak.sh {
 	header Referrer-Policy strict-origin-when-cross-origin
 	header /install.sh {
 		Content-Type "text/plain; charset=utf-8"
-		Cache-Control "public, max-age=300"
+		Cache-Control "public, max-age=300, no-transform"
 	}
 	import not_found
 }
