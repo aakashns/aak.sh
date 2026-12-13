@@ -9,6 +9,7 @@
   - always show proposed changes & ask for revisions
   - use crisp bullets. don't state obvious or easily discoverable facts
 - keep main up to date, and NEVER push directly to main
+  - Keep ~/prod on main. Deploy only after the PR merges, using git pull --ff-only.
 - start every task in a new branch, and always create PRs with evidence
   - use `gh pr --attach` to attach images & videos to PRs & comments
   - with every PR, bump the version of each modified project to trigger a release

@@ -54,7 +54,7 @@ agent_instructions() {
 - $(machine_specs)
 - This server is managed remotely using T3 Code desktop/mobile.
 - Be frugal, run one heavy build at a time, and stop dev servers when you're done.
-- Clone development repos in ~/dev and deployment repos in ~/prod.
+- Develop in ~/dev. Keep only main in ~/prod. Deploy only after the PR merges.
 - Install user-owned binaries in ~/bin. It’s on PATH and needs no sudo.
 - Bind dev servers to 127.0.0.1. For the user to test one, e.g. on their phone:
   - run \`opentunnel route add PORT\` and share the https link it prints

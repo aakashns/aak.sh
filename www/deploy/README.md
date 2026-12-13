@@ -8,15 +8,17 @@ Caddyfiles for this host. The personal site at aakashns.com is hosted separately
 
 ## Update
 
-Run as the deployment user. Keep the checkout pinned to a reviewed commit.
+Run as the deployment user after the PR merges. Keep the production checkout
+on `main` and preview unmerged changes from a development checkout.
 
 ```sh
 cd ~/prod/aak.sh
-git fetch origin main
-git switch --detach origin/main
+test "$(git branch --show-current)" = main &&
+  test -z "$(git status --porcelain)" &&
+  git pull --ff-only origin main
 ```
 
-Static files go live on checkout. For LogSpace or writui changes, rebuild the
+Static files go live on pull. For LogSpace or writui changes, rebuild the
 corresponding output from the repo root. The builds replace their output
 directories, so expect a brief gap while rebuilding.
 
@@ -37,14 +39,19 @@ before `systemctl --user restart aak-sites`. After service edits, reinstall
 the units as below, reload systemd and restart the affected services.
 
 Run `bash www/deploy/check.sh` from the repo root on the host. To roll back,
-switch to the prior commit and repeat the affected steps. If Cloudflare still
+merge a revert PR and repeat the affected steps. If Cloudflare still
 serves an old asset, purge that URL from the zone cache.
 
 ## First installation
 
 1. Set up a rembox user with lingering enabled. Install cloudflared in
-   `~/bin` and clone this repo into `~/prod/aak.sh`. Run the two builds and
-   the dui install command above.
+   `~/bin`. Clone only main, then run the two builds and the dui install
+   command above from the repo root.
+
+   ```sh
+   git clone --branch main --single-branch --no-tags https://github.com/aakashns/aak.sh.git ~/prod/aak.sh
+   git -C ~/prod/aak.sh config pull.ff only
+   ```
 2. Create a remotely managed Cloudflare Tunnel. Save the token in
    `~/.config/aak-sites/tunnel-token` with mode 600. Route each exact hostname
    in the Caddyfile to `http://127.0.0.1:44180`, keeping the original Host.
