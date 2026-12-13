@@ -52,9 +52,10 @@ point_to_instructions() {
 agent_instructions() {
   cat <<END
 - $(machine_specs)
-- This is a development server controlled remotely using T3 Code desktop/mobile.
+- This server is managed remotely using T3 Code desktop/mobile.
 - Be frugal, run one heavy build at a time, and stop dev servers when you're done.
-- Git repositories are cloned in ~/work, don't pollute the home directory
+- Clone development repos in ~/dev and deployment repos in ~/prod.
+- Install user-owned binaries in ~/bin. It’s on PATH and needs no sudo.
 - Bind dev servers to 127.0.0.1. For the user to test one, e.g. on their phone:
   - run \`opentunnel route add PORT\` and share the https link it prints
   - allow its host in the dev server if needed, like Vite's server.allowedHosts
