@@ -24,7 +24,7 @@ Settings stay in Chrome’s local extension storage. No account, analytics, exte
 
 ## Website and releases
 
-Serve only `site/public` at [deaddict.aak.sh](https://deaddict.aak.sh/) using [the Caddy block](site/Caddyfile). The privacy policy is at [/#privacy](https://deaddict.aak.sh/#privacy).
+Serve only `site/public` at [deaddict.aak.sh](https://deaddict.aak.sh/) using [the Caddy block](site/Caddyfile). The privacy policy is at [/privacy/](https://deaddict.aak.sh/privacy/).
 
 Bump the version in `extension/manifest.json` and the download URL in `site/public/index.html` together. Run `deaddict/package.sh /tmp/deaddict.zip` from the repository root with Bash, Node, jq, zip and unzip installed. The [release workflow](../.github/workflows/deaddict-release.yml) checks the package on PRs. Merging to main publishes the ZIP and SHA-256 checksum under `deaddict-v<version>` on GitHub.
 
