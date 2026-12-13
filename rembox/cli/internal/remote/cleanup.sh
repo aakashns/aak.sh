@@ -1,9 +1,8 @@
 # cleanup.sh: keeps the server from running out of CPU, memory or disk. A
 # systemd timer of your user's runs rembox's cleanup every day at 4 AM, your
-# Mac's time: it stops Quick Tunnels and the dev servers behind
-# them, stops Playwright's browsers and every container, and prunes caches.
-# Servers you run yourself, without a Quick Tunnel, keep running. The rest clean up after
-# themselves, as setup sets them to: T3 Code deletes old worktrees and logs
+# Mac's time: it closes cf previews and legacy OpenTunnel routes, stops their
+# dev servers, Playwright's browsers and every container, and prunes caches.
+# T3 Code deletes old worktrees and logs
 # (see t3_settings), apt its downloads and unused packages (see
 # setup_auto_upgrades), and journald keeps its logs under JOURNAL_MAX.
 
@@ -91,7 +90,7 @@ setup_cleanup() {
       return
     fi
   fi
-  ok "Every day at 4 AM ($tz), rembox stops Quick Tunnels and the dev servers behind them, stops Playwright's browsers and containers, and prunes caches. To run it now: systemctl --user start rembox-cleanup"
+  ok "Every day at 4 AM ($tz), rembox closes cf previews and any legacy OpenTunnel routes, stops their dev servers, Playwright's browsers and containers, and prunes caches. To run it now: systemctl --user start rembox-cleanup"
   checklist ok "Cleans up daily at 4 AM ($tz)"
 }
 
@@ -123,23 +122,35 @@ cleanup_all() {
   return "$status"
 }
 
-# cf runs cloudflared as a child. Match only Quick Tunnels to local dev
-# servers, never named tunnels (tunnel run). Keep command lines out of logs.
+# Track the cf command that owns the preview. cf forwards SIGTERM to its
+# connector, whose name and arguments can also be used by production tunnels.
+# Only accept a local origin as the positional argument to tunnels quick-start.
 quick_tunnel_port() {
-  local url
-  [[ ${1-} != --no-autoupdate ]] || shift
-  [[ $# -ge 3 && $1 == tunnel && $2 == --url ]] || return 1
-  url=$3
-  shift 3
-  # A named tunnel can put "run NAME" after --url. Accept only cf's flags.
-  while (($#)); do
-    [[ $# -ge 2 && ($1 == --loglevel || $1 == --allowed-mail) ]] || return 1
-    shift 2
+  local origin='^(https?://)?(localhost|127\.0\.0\.1|\[::1\])(:([0-9]{1,5}))?([/?#].*)?$'
+  local port expected
+  (($#)) || return 1
+  [[ ${1##*/} != node ]] || shift
+  [[ $# -ge 4 && ${1##*/} == cf ]] || return 1
+  shift
+  # Strip options before each positional argument, including global cf flags.
+  for expected in tunnels quick-start url; do
+    while [[ ${1-} == -* ]]; do
+      case $1 in
+        -q|--quiet|--*=*) shift ;;
+        -z|--zone|--profile|-m|--mode|--persist-to|--allowed-mail|--log-level) shift 2 || return 1 ;;
+        *) return 1 ;;
+      esac
+    done
+    [[ $expected != url ]] || break
+    [[ ${1-} == "$expected" ]] || return 1
+    shift
   done
-  [[ $url =~ ^(https?)://(127\.0\.0\.1|localhost|\[::1\])(:([0-9]{1,5}))?/?$ ]] || return 1
+  [[ ${1-} =~ $origin ]] || return 1
   if [[ -n ${BASH_REMATCH[4]-} ]]; then
-    echo "${BASH_REMATCH[4]}"
-  elif [[ ${BASH_REMATCH[1]} == https ]]; then
+    port=$((10#${BASH_REMATCH[4]}))
+    ((port > 0 && port <= 65535)) || return 1
+    echo "$port"
+  elif [[ ${BASH_REMATCH[1]-} == https:// ]]; then
     echo 443
   else
     echo 80
@@ -150,11 +161,15 @@ cleanup_tunnels() {
   local pid port args=() tunnels=() ports=()
   while read -r pid; do
     mapfile -d '' -t args 2>/dev/null <"/proc/$pid/cmdline" || continue
-    if port=$(quick_tunnel_port "${args[@]:1}"); then
-      tunnels+=("$pid")
-      ports+=("$port")
+    port=$(quick_tunnel_port "${args[@]}") || continue
+    # A configured name can override Quick Tunnel mode. Skip it, and skip
+    # unreadable environments. Never log command lines or environment values.
+    if grep -zq '^TUNNEL_NAME=.' "/proc/$pid/environ" 2>/dev/null || [[ $? != 1 ]]; then
+      continue
     fi
-  done < <(pgrep -u "$(id -u)" -x cloudflared)
+    tunnels+=("$pid")
+    ports+=("$port")
+  done < <(pgrep -u "$(id -u)" -f 'tunnels .*quick-start ')
   ((${#ports[@]} > 0)) || return 0
   cleanup_stop "${tunnels[@]}"
   cleanup_dev_servers "${ports[@]}"

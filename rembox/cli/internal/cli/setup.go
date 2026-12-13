@@ -65,13 +65,14 @@ GitHub, through their NAT64 gateways. If it has IPv4, setup undoes that.
 To test a dev server on your phone, have an agent run 'cf tunnels quick-start
 http://127.0.0.1:PORT'. Anyone with the link can open it. No login is needed.
 
-Every day at 4 AM, your time, a cleanup stops Quick Tunnels and their dev
-servers, stops Playwright's browsers and Podman containers, and prunes
-caches. Servers without a Quick Tunnel keep running. T3
-Code deletes worktrees once their pull request merges, or their thread is
+Every day at 4 AM, your time, cleanup closes previews started with
+'cf tunnels quick-start' and any OpenTunnel routes from earlier versions.
+It stops their dev servers, Playwright's browsers and Podman containers,
+and prunes caches. To run cleanup now: systemctl --user start rembox-cleanup
+
+T3 Code deletes worktrees once their pull request merges, or their thread is
 deleted or idle for 2 days, unless they have uncommitted changes. apt deletes
-its downloads and unused packages, and the journal stays under 500 MB. To run
-the cleanup now, on the server: systemctl --user start rembox-cleanup
+its downloads and unused packages, and the journal stays under 500 MB.
 
 ssh asks you to check the server's host key again the first time it logs in
 on the new port. If it can't log in there, open the port in your cloud

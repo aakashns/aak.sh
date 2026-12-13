@@ -55,16 +55,18 @@ func TestQuickTunnelCleanup(t *testing.T) {
 source cleanup.sh
 # Load the generated functions without executing the daily cleanup.
 eval "$(cleanup_script | sed '$d')"
-test "$(quick_tunnel_port --no-autoupdate tunnel --url http://127.0.0.1:3000 --loglevel info)" = 3000
-test "$(quick_tunnel_port tunnel --url http://localhost:5173/)" = 5173
-test "$(quick_tunnel_port tunnel --url http://localhost)" = 80
-test "$(quick_tunnel_port tunnel --url https://localhost/ --loglevel debug --allowed-mail user@example.com)" = 443
-test "$(quick_tunnel_port tunnel --url 'https://[::1]:8443')" = 8443
-if quick_tunnel_port --no-autoupdate tunnel run --token example; then exit 1; fi
-if quick_tunnel_port tunnel --url http://127.0.0.1:3000 run my-tunnel; then exit 1; fi
-if quick_tunnel_port tunnel --url https://localhost --loglevel info run; then exit 1; fi
-if quick_tunnel_port tunnel --url http://example.org:443; then exit 1; fi
-if quick_tunnel_port tunnel --url; then exit 1; fi
+test "$(quick_tunnel_port /usr/bin/node /pkg/bin/cf tunnels quick-start http://127.0.0.1:3000)" = 3000
+test "$(quick_tunnel_port cf tunnels quick-start localhost:5173)" = 5173
+test "$(quick_tunnel_port cf tunnels quick-start http://localhost:5173/app/)" = 5173
+test "$(quick_tunnel_port cf tunnels quick-start http://localhost)" = 80
+test "$(quick_tunnel_port cf tunnels quick-start https://localhost/ --log-level debug --allowed-mail user@example.com)" = 443
+test "$(quick_tunnel_port cf --quiet tunnels quick-start --log-level info 'https://[::1]:8443/app?q=1')" = 8443
+if quick_tunnel_port cloudflared tunnel --url http://127.0.0.1:3000; then exit 1; fi
+if quick_tunnel_port cloudflared tunnel --url http://127.0.0.1:3000 run my-tunnel; then exit 1; fi
+if quick_tunnel_port cf tunnels run main; then exit 1; fi
+if quick_tunnel_port cf tunnels quick-start http://localhost.example.org:443; then exit 1; fi
+if quick_tunnel_port cf tunnels quick-start http://localhost:3000@example.org; then exit 1; fi
+if quick_tunnel_port cf tunnels quick-start; then exit 1; fi
 `)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
@@ -79,24 +81,29 @@ func TestTunnelProcesses(t *testing.T) {
 source cleanup.sh
 eval "$(cleanup_script | sed '$d')"
 cd "$1"
-# Run two stand-ins with the same arguments after argv[0] as cloudflared.
-# Only these two PIDs can be selected, and no real listeners are touched.
+# Limit real pgrep discovery to our children. Simulate the Node entry point
+# and keep the listener lookup isolated from the host.
+pgrep() { command pgrep -P "$$" "$@"; }
+cleanup_listener_pids() { echo "$*" > ports; }
 mkfifo ready hold
 exec 3<>ready
-echo 'echo ready >&3; read -r -t 30 line <>hold' > tunnel
-bash tunnel --url http://localhost --loglevel info &
+echo 'echo ready >&3; read -r -t 30 line <>hold' > cf
+cp cf cloudflared
+unset TUNNEL_NAME
+exec -a node bash "$PWD/cf" tunnels quick-start localhost:5173/app/ &
 preview=$!
-bash tunnel --url http://127.0.0.1:3000 run my-tunnel &
-production=$!
-trap 'kill "$preview" "$production" 2>/dev/null || true; wait' EXIT
-read -r -t 5 <&3
-read -r -t 5 <&3
-pgrep() { printf '%s\n' "$preview" "$production"; }
-cleanup_listener_pids() { echo "$*" > ports; }
+TUNNEL_NAME=production exec -a node bash "$PWD/cf" tunnels quick-start http://localhost:4000 &
+configured=$!
+exec -a node bash "$PWD/cf" tunnels run production &
+named=$!
+TUNNEL_NAME=production bash cloudflared tunnel --url http://127.0.0.1:3000 &
+standalone=$!
+trap 'kill "$preview" "$configured" "$named" "$standalone" 2>/dev/null || true; wait' EXIT
+for _ in 1 2 3 4; do read -r -t 5 <&3; done
 cleanup_tunnels
-test "$(cat ports)" = 80
+test "$(cat ports)" = 5173
 if kill -0 "$preview" 2>/dev/null; then exit 1; fi
-kill -0 "$production"
+for pid in "$configured" "$named" "$standalone"; do kill -0 "$pid"; done
 `, "test", t.TempDir())
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
