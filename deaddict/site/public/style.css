@@ -1,0 +1,35 @@
+:root { color-scheme: dark; background: black; font: 16px/1.55 Arial, sans-serif; }
+body { margin: auto; width: min(1100px, 88%); }
+header, footer, .brand, .actions, .button { display: flex; align-items: center; }
+header, footer { padding: 28px 0; justify-content: space-between; font-size: 15px; }
+.brand { gap: 12px; font-size: 23px; letter-spacing: -1px; font-weight: bold; }
+a { color: white; text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 5px; }
+section { display: grid; grid-template-columns: 2fr 3fr; padding: 64px 0; border-bottom: 1px solid #292929; }
+.hero { grid-template-columns: 56% 44%; align-items: center; padding: 40px 0 84px; }
+h1, h2 { margin: 0; line-height: 1; letter-spacing: -.065em; }
+h1 { font-size: clamp(54px, 7.5vw, 94px); }
+h2 { font-size: 36px; }
+.hero p { max-width: 460px; font-size: 21px; margin: 28px 0 36px; }
+p, ol { color: #bbb; margin: 0; }
+p + p, li + li { margin-top: 16px; }
+ol { padding-left: 20px; }
+strong, code { color: white; }
+.actions { gap: 26px; }
+.button { gap: 18px; padding: 13px 22px; background: white; color: black; font-weight: bold; border-radius: 10px; }
+.button span { font-size: 22px; line-height: 1; }
+.button:hover { background: #ddd; text-decoration: none; }
+small { display: block; color: #999; margin-top: 16px; }
+figure { margin: 0; position: relative; display: grid; place-items: center; }
+figure::before { content: ""; position: absolute; inset: -5% -10%; z-index: -1; background: radial-gradient(#555 1px, transparent 1.2px) center / 15px 15px; mask-image: radial-gradient(ellipse, black 45%, transparent 72%); }
+figure img { width: min(88%, 360px); height: auto; border: 1px solid #444; border-radius: 20px; box-shadow: 0 14px 52px #000; }
+@media (max-width: 760px) {
+  section, .hero { grid-template-columns: 100%; gap: 28px; padding: 44px 0; }
+  .hero { gap: 56px; }
+  .hero p { font-size: 18px; margin: 22px 0 26px; }
+  h1 { font-size: 13.8vw; }
+  .actions { gap: 16px; font-size: 15px; flex-wrap: wrap; }
+  .button { padding: 12px 16px; gap: 10px; }
+  figure::before { inset: -5% -6%; }
+  figure img { width: min(100%, 360px); }
+}

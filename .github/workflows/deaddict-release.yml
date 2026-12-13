@@ -1,0 +1,95 @@
+name: Deaddict release
+
+on:
+  pull_request:
+    paths: [deaddict/**, .github/workflows/deaddict-release.yml]
+  push:
+    branches: [main]
+    paths: [deaddict/**, .github/workflows/deaddict-release.yml]
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: Submit this release to the Chrome Web Store
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deaddict-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: deaddict/package.sh "$RUNNER_TEMP/deaddict.zip"
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="deaddict-v$(jq -r .version deaddict/extension/manifest.json)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Bump the Deaddict manifest version and website download link"
+            exit 1
+          fi
+
+  release:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      created: ${{ steps.publish.outputs.created }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/deaddict/package.sh" deaddict.zip
+          sha256sum deaddict.zip > SHA256SUMS
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --latest=false --title "Deaddict ${TAG#deaddict-v}" \
+            --notes 'See [installation instructions](https://deaddict.aak.sh/#install).' deaddict.zip SHA256SUMS
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+  store:
+    needs: [check, release]
+    if: inputs.submit || (github.event_name == 'push' && needs.release.outputs.created == 'true' && vars.DEADDICT_AUTO_SUBMIT == 'true')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify release package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          gh release download "$TAG" -p deaddict.zip -p SHA256SUMS
+          sha256sum -c SHA256SUMS
+          unzip -p deaddict.zip manifest.json | cmp - deaddict/extension/manifest.json
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.DEADDICT_WIF_PROVIDER }}
+          service_account: ${{ vars.DEADDICT_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+      - run: deaddict/submit.sh deaddict.zip
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          PUBLISHER_ID: ${{ vars.DEADDICT_PUBLISHER_ID }}
+          ITEM_ID: ${{ vars.DEADDICT_ITEM_ID }}
