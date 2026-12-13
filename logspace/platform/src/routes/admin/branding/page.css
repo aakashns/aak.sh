@@ -2,13 +2,38 @@
  * The site's branding, at /admin/branding (see page.tsx).
  */
 @layer components {
-  .admin-page form h2 {
-    font-size: 1.125rem;
-    line-height: 1.4;
+  #branding-intro {
+    display: contents;
   }
 
-  .admin-page form h2:not(:first-child) {
-    padding-top: 1.5rem;
+  .admin-page form {
+    & + form {
+      margin-top: 1.5rem;
+    }
+
+    & h2 {
+      scroll-margin-top: 4.5rem;
+      font-size: 1.125rem;
+      line-height: 1.4;
+    }
+
+    & .actions {
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+  }
+
+  .branding-feedback {
+    flex: 1;
+    min-width: min(15rem, 100%);
+
+    &:empty {
+      display: none;
+    }
+
+    & [role='status'] {
+      line-height: 2rem;
+    }
   }
 
   /* One of the site's images, as it is now: on a checkerboard, or for the banner, by itself. */

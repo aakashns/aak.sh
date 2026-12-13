@@ -140,23 +140,7 @@ export function Document(props: DocumentProps): Html {
           </head>
           {/* `_shared` is the link a share button copied last (see ShareButton). */}
           <body data-signals="{_shared: ''}">
-            <header class="navbar">
-              <div class="navbar-content">
-                <a href={urls.home()} class="navbar-title">
-                  <SiteLogo site={site} height="1.2rem" />
-                </a>
-                <div class="nav-actions">
-                  {site.aboutEnabled === 'on' ? (
-                    <Button href={urls.about()} variant="ghost" size="sm">
-                      About
-                    </Button>
-                  ) : null}
-                  {page.admin ? <ComposeLink /> : null}
-                  <ThemeToggle />
-                  {navActions}
-                </div>
-              </div>
-            </header>
+            <Navbar site={site} admin={page.admin} navActions={navActions} />
             <main>{children}</main>
             {/* Datastar only runs the buttons (and the admin composer), so it's fetched at a
                 low priority, after the page's photos: a module script never blocks the page. */}
@@ -169,6 +153,37 @@ export function Document(props: DocumentProps): Html {
           </body>
         </html>
       ).value,
+  )
+}
+
+// Branding also refreshes the navbar when a section changes its logo, title or About link.
+export function Navbar({
+  site,
+  admin,
+  navActions,
+}: {
+  site: SiteConfig
+  admin?: boolean | undefined
+  navActions?: Child
+}): Html {
+  return (
+    <header id="navbar" class="navbar">
+      <div class="navbar-content">
+        <a href={urls.home()} class="navbar-title">
+          <SiteLogo site={site} height="1.2rem" />
+        </a>
+        <div class="nav-actions">
+          {site.aboutEnabled === 'on' ? (
+            <Button href={urls.about()} variant="ghost" size="sm">
+              About
+            </Button>
+          ) : null}
+          {admin ? <ComposeLink /> : null}
+          <ThemeToggle />
+          {navActions}
+        </div>
+      </div>
+    </header>
   )
 }
 

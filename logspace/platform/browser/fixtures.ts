@@ -146,7 +146,7 @@ export const test = base.extend<{ app: Application }>({
     await page.getByLabel('Site title', { exact: true }).fill('Browser Test')
     await page.getByLabel('Site URL', { exact: true }).fill(app.origin)
     await page.getByLabel('Site description', { exact: true }).fill('Disposable browser test site')
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('form', { name: 'Site' }).getByRole('button', { name: 'Save' }).click()
     await expect(page.getByRole('status')).toContainText('Saved')
     await use(page)
   },

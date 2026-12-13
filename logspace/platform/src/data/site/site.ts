@@ -4,7 +4,7 @@
 // integrations as JSON). The title, URL, and description are required: until they're saved the
 // site isn't configured, and its public pages send visitors to /admin/login. Any other setting
 // that's never been saved has its default.
-import { Effect, Option, Result, Schema } from 'effect'
+import { Effect, Option, Result, Schema, Struct } from 'effect'
 
 import { toIssues } from '../../lib/issues.ts'
 import { SealedSecret } from '../../lib/secrets.ts'
@@ -127,14 +127,25 @@ export const DEFAULT_SITE_CONFIG: SavedSiteConfig = {
   bannerImageAlt: '',
 }
 
+// A section is the unit of validation and persistence, even during initial setup.
+export const BRANDING_SECTIONS = {
+  site: { text: REQUIRED_SETTINGS, images: ['logo', 'darkLogo', 'icon'] },
+  'home-page': {
+    text: ['heroHeading', 'heroSubheading', 'bannerImageAlt'],
+    images: ['bannerImage'],
+  },
+  'about-page': { text: ['aboutEnabled', 'aboutText'], images: [] },
+} as const satisfies Record<
+  string,
+  { text: readonly (keyof SiteText)[]; images: readonly SiteImageKind[] }
+>
+export type BrandingSection = keyof typeof BRANDING_SECTIONS
+
 export const TEXT_SETTINGS = [
-  ...REQUIRED_SETTINGS,
-  'heroHeading',
-  'heroSubheading',
-  'aboutEnabled',
-  'aboutText',
-  'bannerImageAlt',
-] as const satisfies readonly (keyof SiteText)[]
+  ...BRANDING_SECTIONS.site.text,
+  ...BRANDING_SECTIONS['home-page'].text,
+  ...BRANDING_SECTIONS['about-page'].text,
+] as const
 
 // Whether every required setting has been saved.
 export function isSiteConfigured(config: SavedSiteConfig): config is SiteConfig {
@@ -158,27 +169,27 @@ function isSiteUrl(value: string): boolean {
   )
 }
 
-const decodeSiteText = Schema.decodeUnknownResult(
-  Schema.Struct({
-    siteTitle: required('The site needs a title'),
-    siteUrl: Schema.String.check(
-      Schema.makeFilter(isSiteUrl, {
-        message:
-          'Expected the address the site is served at, with no path, like "https://example.com"',
-      }),
-    ),
-    siteDescription: required('The site needs a description'),
-    heroHeading: Schema.String,
-    heroSubheading: Schema.String,
-    aboutEnabled: Schema.Literals(['', 'on']),
-    aboutText: Schema.String,
-    bannerImageAlt: Schema.String,
-  }),
-  { errors: 'all' },
-)
+const textFields = {
+  siteTitle: required('The site needs a title'),
+  siteUrl: Schema.String.check(
+    Schema.makeFilter(isSiteUrl, {
+      message:
+        'Expected the address the site is served at, with no path, like "https://example.com"',
+    }),
+  ),
+  siteDescription: required('The site needs a description'),
+  heroHeading: Schema.String,
+  heroSubheading: Schema.String,
+  aboutEnabled: Schema.Literals(['', 'on']),
+  aboutText: Schema.String,
+  bannerImageAlt: Schema.String,
+}
 
-// Checks the settings typed into the form.
-export function parseSiteText(text: SiteText): Result.Result<SiteText, SiteConfigIssue[]> {
+// Check only the submitted fields. The other sections may still be blank during setup.
+export function parseSiteText(text: SiteText, keys: readonly (keyof SiteText)[]) {
+  let decodeSiteText = Schema.decodeUnknownResult(Schema.Struct(Struct.pick(textFields, keys)), {
+    errors: 'all',
+  })
   return Result.mapError(decodeSiteText(text), (error) =>
     toIssues(error.issue).map(({ field, message }) =>
       isSiteConfigField(field) ? { field, message } : { message },

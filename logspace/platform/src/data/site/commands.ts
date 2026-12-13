@@ -9,6 +9,8 @@ import { Secrets } from '../../lib/secrets.ts'
 import { Email } from './email.ts'
 import { SiteConfigQueries } from './queries.ts'
 import {
+  BRANDING_SECTIONS,
+  type BrandingSection,
   checkEmailForm,
   EMAIL_SECRET_PURPOSES,
   type EmailForm,
@@ -102,6 +104,7 @@ export class SiteConfigCommands extends Context.Service<
       text: SiteText,
       uploads: Partial<Record<SiteImageKind, Blob>>,
       removals: readonly SiteImageKind[],
+      section?: BrandingSection,
     ) => Effect.Effect<void, SiteConfigRejected>
     // Saves Turnstile's keys, sealing the secret key, and whether logging in requires it. An
     // empty secret key keeps the saved one.
@@ -258,11 +261,15 @@ export class SiteConfigCommands extends Context.Service<
         text: SiteText,
         uploads: Partial<Record<SiteImageKind, Blob>>,
         removals: readonly SiteImageKind[],
+        section?: BrandingSection,
       ) {
-        let parsed = parseSiteText(text)
+        let fields = section
+          ? BRANDING_SECTIONS[section]
+          : { text: TEXT_SETTINGS, images: SITE_IMAGE_KINDS }
+        let parsed = parseSiteText(text, fields.text)
         let issues: SiteConfigIssue[] = parsed._tag === 'Failure' ? [...parsed.failure] : []
         let processed = new Map<SiteImageKind, ProcessedSiteImage>()
-        for (let kind of SITE_IMAGE_KINDS) {
+        for (let kind of fields.images) {
           let upload = uploads[kind]
           if (!upload) continue
           let bytes = new Uint8Array(yield* Effect.promise(() => upload.arrayBuffer()))
@@ -275,7 +282,7 @@ export class SiteConfigCommands extends Context.Service<
         }
         let saved = yield* queries.saved
         let current: { [K in SiteImageKind]?: SiteImage } = {}
-        for (let kind of SITE_IMAGE_KINDS) {
+        for (let kind of fields.images) {
           let image = saved[kind]
           if (image) current[kind] = image
         }
@@ -283,6 +290,13 @@ export class SiteConfigCommands extends Context.Service<
           processed.has('bannerImage') || (current.bannerImage && !removals.includes('bannerImage'))
         if (hasBannerImage && !text.bannerImageAlt) {
           issues.push({ field: 'bannerImageAlt', message: 'Describe the banner image' })
+        }
+        if (
+          parsed._tag === 'Success' &&
+          parsed.success.aboutEnabled === 'on' &&
+          !parsed.success.aboutText.trim()
+        ) {
+          issues.push({ field: 'aboutText', message: 'Add text before enabling the About page' })
         }
         if (parsed._tag === 'Failure' || issues.length > 0) {
           return yield* new SiteConfigRejected({ issues })
@@ -295,9 +309,9 @@ export class SiteConfigCommands extends Context.Service<
             yield* storage.put(mediaKeys.siteFile(file.name, generation), file.bytes)
           current[kind] = { ...upload.image, generation }
         }
-        for (let kind of removals) delete current[kind]
-        yield* write(BRANDING_SETTINGS, { ...parsed.success, ...current })
-        for (let kind of SITE_IMAGE_KINDS) {
+        for (let kind of fields.images) if (removals.includes(kind)) delete current[kind]
+        yield* write([...fields.text, ...fields.images], { ...parsed.success, ...current })
+        for (let kind of fields.images) {
           let previous = saved[kind]
           if (!previous || previous === current[kind]) continue
           yield* removeImageFiles(previous).pipe(
