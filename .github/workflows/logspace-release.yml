@@ -65,6 +65,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: logspace/platform/package.json
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run lint

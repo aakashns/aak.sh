@@ -53,6 +53,7 @@ function EmailPhoto(props: { photo: Photo }): Html {
 
 export const newPostEmail: NewPostEmail = (post, site, unsubscribeUrl) => {
   let postUrl = site.siteUrl + urls.post(post.id)
+  let poster = post.type === 'video' ? post.video.poster : undefined
   let subject = clamp(summarizePost(post), 80)
   let html = (
     <html lang="en">
@@ -83,6 +84,29 @@ export const newPostEmail: NewPostEmail = (post, site, unsubscribeUrl) => {
                   <EmailPhoto photo={photo} />
                 ))}
               </div>
+            ) : post.type === 'video' ? (
+              <a href={postUrl}>
+                {poster?.includes('?w=') ? (
+                  <img
+                    src={poster + '&format=play'}
+                    alt="Watch video"
+                    width="576"
+                    style="display: block; max-width: 100%; height: auto"
+                    class="media-frame"
+                  />
+                ) : (
+                  <>
+                    {poster ? (
+                      <img
+                        src={poster}
+                        alt=""
+                        style="display: block; max-width: 100%; height: auto"
+                      />
+                    ) : null}
+                    ▶ Watch video
+                  </>
+                )}
+              </a>
             ) : (
               <PostMedia post={post} priority />
             )}

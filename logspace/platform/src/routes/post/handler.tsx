@@ -58,7 +58,7 @@ const postFile = Effect.gen(function* () {
 
   if (version !== null && width !== null) {
     let format = searchParams.get('format') ?? 'webp'
-    if (format !== 'webp' && format !== 'jpeg') return notFound()
+    if (format !== 'webp' && format !== 'jpeg' && format !== 'play') return notFound()
     let variant = yield* media.resized(id, name, Number(width), version, { format })
     return variant ? yield* fileResponse(variant, IMMUTABLE) : notFound()
   }

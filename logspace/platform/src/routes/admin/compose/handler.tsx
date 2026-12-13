@@ -29,6 +29,7 @@ import {
 import { param, requestUrl } from '../../../lib/http/pages.ts'
 import { fileResponse, notFound, redirect, textResponse } from '../../../lib/http/responses.ts'
 import { urls } from '../../../lib/urls.ts'
+import { firstFrame } from '../../../lib/video.ts'
 import { adminOnly, adminPage, message } from '../admin.tsx'
 import { newPostEmail } from './email.tsx'
 import { composePost, composeValues, readComposeForm, type ComposeValues } from './form.ts'
@@ -80,7 +81,17 @@ const readComposer = Effect.gen(function* () {
     typeof cardId === 'string' && LINK_CARD_ID.test(cardId) && typeof cardUrl === 'string'
       ? { id: cardId, url: cardUrl }
       : undefined
-  return { ...readComposeForm(formData, id, yield* posts.fileNames(id)), published, linkCard }
+  let stored = yield* posts.fileNames(id)
+  let form = readComposeForm(formData, id, stored)
+  let video = form.uploads.find((upload) => upload.name === form.values.video)
+  if (video && !form.values.poster && !form.issues.length) {
+    let poster = yield* firstFrame(video.file)
+    if (poster) {
+      formData.set('image_uploads', poster)
+      form = readComposeForm(formData, id, stored)
+    }
+  }
+  return { ...form, published, linkCard }
 })
 
 // Loading link cards' ids, which are put in a CSS selector, so nothing else is taken.
