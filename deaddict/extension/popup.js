@@ -10,7 +10,7 @@ for (const [title, items] of Object.entries(groups)) {
   main.append(heading);
   for (const [id, name] of items) {
     const label = document.createElement("label");
-    label.textContent = name;
+    label.textContent = `Hide ${name}`;
     const input = document.createElement("input");
     input.type = "checkbox";
     input.role = "switch";
