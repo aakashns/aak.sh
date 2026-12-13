@@ -77,7 +77,6 @@ footer a { white-space: nowrap; }
   font-variant-numeric: tabular-nums;
 }
 .rates b { font-weight: normal; }
-.columns .rates b::after { content: " /1M"; font-size: 10px; letter-spacing: 0; }
 small.rates { font-size: 14px; color: #ddd; }
 .rates.missing { color: #666; }
 .with-prices li a::after { grid-column: 5; grid-row: 1; }
@@ -97,8 +96,7 @@ small.rates { font-size: 14px; color: #ddd; }
     grid-column: 1 / -1; display: flex; gap: 4px 14px; flex-wrap: wrap;
     font-size: 12px; margin-top: 4px;
   }
-  small.rates::after { content: "/1M"; color: #999; }
-  .rates b::before { content: attr(data-label) " "; color: #999; }
+  .rates b::before { text-transform: uppercase; content: attr(data-label) " "; color: #999; }
 }
 @media (max-width: 359px) {
   button[data-lab]::before { display: none; }

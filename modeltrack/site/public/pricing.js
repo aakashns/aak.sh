@@ -51,7 +51,7 @@ window.addEventListener("load", async () => {
       rates.title = "Base prices in USD per million tokens";
       for (const [label, value] of [
         ["Input", price?.prompt],
-        ["Cached input", price?.input_cache_read],
+        ["Cached", price?.input_cache_read],
         ["Output", price?.completion],
       ]) {
         const cell = document.createElement("b");
