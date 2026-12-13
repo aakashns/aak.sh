@@ -11,13 +11,13 @@ To preview it locally, with live reload: `npx live-server site/public --port=878
 
 Add a card to `index.html` with the project's icon and its description from the
 [top-level README](../README.md). Then add the project to the page's meta description, the
-`og:description` and the social card. Keep the cards ordered by how impressive the projects are.
+`og:description` and regenerate the social card only if its artwork changes. Keep the cards ordered by how impressive the projects are.
 
 ## Images
 
 - `favicon.ico`, `apple-touch-icon.png` and `icon.png` are the "a" mark from [aakashns.com](https://aakashns.com).
 - `site/images/render.sh` renders `social.png` (the link preview) from `site/images/social.html`.
-  Re-run it when you change the projects or the headline.
+  Re-run it when you change the artwork or the headline.
 
 ## Deploying
 
