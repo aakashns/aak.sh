@@ -42,7 +42,6 @@
 
   .nav-link {
     margin-inline: 0.5rem;
-    font-size: 0.875rem;
 
     &:hover {
       text-decoration: underline;
