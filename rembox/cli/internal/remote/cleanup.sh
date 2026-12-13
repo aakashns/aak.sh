@@ -126,8 +126,7 @@ cleanup_all() {
 # connector, whose name and arguments can also be used by production tunnels.
 # Only accept a local origin as the positional argument to tunnels quick-start.
 quick_tunnel_origin() {
-  local origin='^(https?://)?(localhost|127\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|\[::1\])(:([0-9]{1,5}))?([/?#].*)?$'
-  local port expected host octet
+  local expected
   (($#)) || return 1
   [[ ${1##*/} != node ]] || shift
   [[ $# -ge 4 && ${1##*/} == cf ]] || return 1
@@ -146,20 +145,28 @@ quick_tunnel_origin() {
     shift
   done
   [[ ${1-} ]] || return 1
-  [[ $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') =~ $origin ]] || return 1
-  host=${BASH_REMATCH[2]}
-  port=${BASH_REMATCH[4]-}
-  if [[ -z $port ]]; then
-    port=80
-    [[ ${BASH_REMATCH[1]-} != https:// ]] || port=443
-  fi
-  ((10#$port > 0 && 10#$port <= 65535)) || return 1
-  if [[ $host == 127.* ]]; then
-    for octet in ${host//./ }; do
-      ((10#$octet <= 255)) || return 1
-    done
-  fi
-  echo "$host:$((10#$port))"
+  # Use the system Python's URL and IP parsers to normalize loopback
+  # literals without resolving hostnames. Keep the supplied URL off argv.
+  printf '%s' "$1" | python3 -I -c '
+import ipaddress, sys
+from urllib.parse import urlsplit
+
+raw = sys.stdin.read()
+try:
+    url = urlsplit(raw if raw.lower().startswith(("http://", "https://")) else "http://" + raw)
+    host = url.hostname
+    if not host or "%" in host or url.port == 0:
+        sys.exit(1)
+    if host != "localhost":
+        ip = ipaddress.ip_address(host)
+        if not ip.is_loopback:
+            sys.exit(1)
+        host = f"[{ip}]" if ip.version == 6 else str(ip)
+    port = url.port or (443 if url.scheme == "https" else 80)
+    print(f"{host}:{port}")
+except ValueError:
+    sys.exit(1)
+'
 }
 
 # The same cf command can start a named tunnel via cloudflared's environment
@@ -235,15 +242,23 @@ cleanup_dev_servers() {
 # Match the origin address as well as the port. localhost may use either
 # loopback family, while an explicit IP targets just that address.
 cleanup_sockets() {
-  local origin filter=''
+  # ss prints 0.0.0.0 for IPv4, [::] for IPv6-only and * for dual stack.
+  local origin port addresses=()
   for origin; do
+    port=${origin##*:}
+    addresses+=("*:$port")
     if [[ $origin == localhost:* ]]; then
-      filter+="${filter:+ or }src 127.0.0.1:${origin##*:} or src [::1]:${origin##*:}"
+      addresses+=("127.0.0.1:$port" "[::1]:$port" "0.0.0.0:$port" "[::]:$port")
+    elif [[ $origin == "[::1]:"* ]]; then
+      addresses+=("$origin" "[::]:$port")
     else
-      filter+="${filter:+ or }src $origin"
+      addresses+=("$origin" "0.0.0.0:$port")
     fi
   done
-  ss -Htlnp "( $filter )"
+  ss -Htlnp | awk -v addresses="${addresses[*]}" '
+    BEGIN { n = split(addresses, a); for (i = 1; i <= n; i++) wanted[a[i]] = 1 }
+    $4 in wanted
+  '
 }
 
 # Skip services like T3 Code's, and T3 Code's own tools in ~/.t3.

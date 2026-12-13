@@ -65,6 +65,9 @@ test "$(quick_tunnel_origin cf tunnels quick-start https://localhost/ --log-leve
 test "$(quick_tunnel_origin cf --quiet tunnels quick-start --log-level info 'https://[::1]:8443/app?q=1')" = '[::1]:8443'
 test "$(quick_tunnel_origin cf tunnels quick-start http://127.0.0.2:5173)" = 127.0.0.2:5173
 test "$(quick_tunnel_origin cf tunnels quick-start http://LOCALHOST:5173)" = localhost:5173
+test "$(quick_tunnel_origin cf tunnels quick-start 'http://[0:0:0:0:0:0:0:1]:5173')" = '[::1]:5173'
+test "$(quick_tunnel_origin cf tunnels quick-start 'https://[0::0001]')" = '[::1]:443'
+if quick_tunnel_origin cf tunnels quick-start 'http://[::2]:5173'; then exit 1; fi
 if quick_tunnel_origin cf tunnels quick-start http://127.0.0.256:3000; then exit 1; fi
 if quick_tunnel_origin cloudflared tunnel --url http://127.0.0.1:3000; then exit 1; fi
 if quick_tunnel_origin cloudflared tunnel --url http://127.0.0.1:3000 run my-tunnel; then exit 1; fi
@@ -169,6 +172,27 @@ test "$(cleanup_sockets "$1" | awk '{print $4}')" = "$1"
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v: %s", addr, err, out)
 		}
+	}
+}
+
+func TestWildcardListeners(t *testing.T) {
+	cmd := exec.Command("bash", "-euc", `
+source cleanup.sh
+eval "$(cleanup_script | sed '$d')"
+ss() {
+  for addr in 0.0.0.0:5173 '[::]:5173' '*:5174' 0.0.0.0:5175; do
+    echo "LISTEN 0 128 $addr *:*"
+  done
+}
+listeners() { cleanup_sockets "$@" | awk '{print $4}'; }
+test "$(listeners 127.0.0.1:5173)" = 0.0.0.0:5173
+test "$(listeners '[::1]:5173')" = '[::]:5173'
+test "$(listeners localhost:5173)" = "$(printf '0.0.0.0:5173\n[::]:5173')"
+test "$(listeners 127.0.0.2:5174)" = '*:5174'
+test "$(listeners '[::1]:5174')" = '*:5174'
+`)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
 	}
 }
 
