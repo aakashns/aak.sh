@@ -48,8 +48,8 @@ Get a server ready for development, securely. rembox setup:
   4. Installs AI coding agents and sets up remote access
      - installs & sets up Claude Code, Codex, OpenCode, and Pi coding agents
      - installs Playwright with Chromium, so agents can do browser testing
-     - sets up Cloudflare so agents can configure domains and serve websites
-       and apps
+     - sets up Cloudflare so agents can configure domains, serve websites
+       & apps
      - installs T3 Code and enables T3 Connect to let you code from your phone
 
 To reach a program on the server, like a dev server or database, forward its
