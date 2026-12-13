@@ -102,8 +102,8 @@ cleanup_script() {
   echo "# rembox's daily cleanup. Written by rembox setup, which rewrites it."
   echo '# rembox-cleanup.timer runs it. To run it now: systemctl --user start rembox-cleanup'
   echo 'set -uo pipefail'
-  declare -f cleanup_all cleanup_tunnels quick_tunnel_port cleanup_opentunnel \
-    cleanup_dev_servers cleanup_listener_pids cleanup_playwright cleanup_stop \
+  declare -f cleanup_all cleanup_tunnels quick_tunnel_origin is_quick_tunnel cleanup_opentunnel \
+    cleanup_dev_servers cleanup_sockets cleanup_listener_pids cleanup_playwright cleanup_stop \
     cleanup_containers cleanup_caches
   # shellcheck disable=SC2016 # "$@" is the script's
   echo 'cleanup_all "$@"'
@@ -125,9 +125,9 @@ cleanup_all() {
 # Track the cf command that owns the preview. cf forwards SIGTERM to its
 # connector, whose name and arguments can also be used by production tunnels.
 # Only accept a local origin as the positional argument to tunnels quick-start.
-quick_tunnel_port() {
-  local origin='^(https?://)?(localhost|127\.0\.0\.1|\[::1\])(:([0-9]{1,5}))?([/?#].*)?$'
-  local port expected
+quick_tunnel_origin() {
+  local origin='^(https?://)?(localhost|127\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|\[::1\])(:([0-9]{1,5}))?([/?#].*)?$'
+  local port expected host octet
   (($#)) || return 1
   [[ ${1##*/} != node ]] || shift
   [[ $# -ge 4 && ${1##*/} == cf ]] || return 1
@@ -145,48 +145,77 @@ quick_tunnel_port() {
     [[ ${1-} == "$expected" ]] || return 1
     shift
   done
-  [[ ${1-} =~ $origin ]] || return 1
-  if [[ -n ${BASH_REMATCH[4]-} ]]; then
-    port=$((10#${BASH_REMATCH[4]}))
-    ((port > 0 && port <= 65535)) || return 1
-    echo "$port"
-  elif [[ ${BASH_REMATCH[1]-} == https:// ]]; then
-    echo 443
-  else
-    echo 80
+  [[ ${1-} ]] || return 1
+  [[ $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') =~ $origin ]] || return 1
+  host=${BASH_REMATCH[2]}
+  port=${BASH_REMATCH[4]-}
+  if [[ -z $port ]]; then
+    port=80
+    [[ ${BASH_REMATCH[1]-} != https:// ]] || port=443
   fi
+  ((10#$port > 0 && 10#$port <= 65535)) || return 1
+  if [[ $host == 127.* ]]; then
+    for octet in ${host//./ }; do
+      ((10#$octet <= 255)) || return 1
+    done
+  fi
+  echo "$host:$((10#$port))"
+}
+
+# The same cf command can start a named tunnel via cloudflared's environment
+# or YAML config. Its local metrics endpoint reports an empty hostname in
+# that case. Only query sockets owned by cf's children, never the origin.
+is_quick_tunnel() {
+  local child addr hostname
+  while read -r child; do
+    while read -r addr; do
+      case $addr in
+        127.*:*|'[::1]:'*) ;;
+        '0.0.0.0:'*|'*:'*) addr=127.0.0.1:${addr##*:} ;;
+        '[::]:'*) addr="[::1]:${addr##*:}" ;;
+        *) continue ;;
+      esac
+      if hostname=$(curl -q -gfs --noproxy '*' --max-time 2 "http://$addr/quicktunnel" |
+        jq -er '.hostname | strings' 2>/dev/null); then
+        [[ -n $hostname ]] || return 1
+        return 0
+      fi
+    done < <(ss -Htlnp | awk -v pid="$child" 'index($0, "pid=" pid ",") { print $4 }')
+  done < <(pgrep -u "$(id -u)" -P "$1")
+  return 2
 }
 
 cleanup_tunnels() {
-  local pid port args=() tunnels=() ports=()
+  local pid origin args=() tunnels=() origins=() status=0
   while read -r pid; do
     mapfile -d '' -t args 2>/dev/null <"/proc/$pid/cmdline" || continue
-    port=$(quick_tunnel_port "${args[@]}") || continue
-    # A configured name can override Quick Tunnel mode. Skip it, and skip
-    # unreadable environments. Never log command lines or environment values.
-    if grep -zq '^TUNNEL_NAME=.' "/proc/$pid/environ" 2>/dev/null || [[ $? != 1 ]]; then
-      continue
+    origin=$(quick_tunnel_origin "${args[@]}") || continue
+    if is_quick_tunnel "$pid"; then
+      tunnels+=("$pid")
+      origins+=("$origin")
+    elif [[ $? == 2 ]]; then
+      echo "Could not verify tunnel mode for cf PID $pid. Leaving it running." >&2
+      status=1
     fi
-    tunnels+=("$pid")
-    ports+=("$port")
   done < <(pgrep -u "$(id -u)" -f 'tunnels .*quick-start ')
-  ((${#ports[@]} > 0)) || return 0
+  ((${#origins[@]} > 0)) || return "$status"
   cleanup_stop "${tunnels[@]}"
-  cleanup_dev_servers "${ports[@]}"
+  cleanup_dev_servers "${origins[@]}" || status=1
+  return "$status"
 }
 
 # Earlier releases installed OpenTunnel. Keep closing those routes on upgrade.
 cleanup_opentunnel() {
-  local bin=$HOME/.local/bin/opentunnel routes name target ports=() status=0
+  local bin=$HOME/.local/bin/opentunnel routes name target origins=() status=0
   [[ -x $bin ]] || return 0
   routes=$("$bin" route list) || return 1
   while read -r name target; do
     "$bin" route remove "$name" || status=1
     if [[ $target =~ ^(127\.0\.0\.1|localhost|\[::1\]):([0-9]+)$ ]]; then
-      ports+=("${BASH_REMATCH[2]}")
+      origins+=("$target")
     fi
   done < <(awk '$2 == "→" { sub(/\..*/, "", $1); print $1, $3 }' <<<"$routes")
-  ((${#ports[@]} == 0)) || cleanup_dev_servers "${ports[@]}" || status=1
+  ((${#origins[@]} == 0)) || cleanup_dev_servers "${origins[@]}" || status=1
   return "$status"
 }
 
@@ -203,15 +232,24 @@ cleanup_dev_servers() {
   ((${#pids[@]} == 0))
 }
 
-# cleanup_listener_pids PORT...: prints the IDs of your processes listening on
-# the TCP PORTs, except ones systemd runs as a service, like T3 Code's, and
-# T3 Code's own tools, in ~/.t3.
-cleanup_listener_pids() {
-  local port filter='' pid cgroup exe
-  for port; do
-    filter+="${filter:+ or }sport = :$port"
+# Match the origin address as well as the port. localhost may use either
+# loopback family, while an explicit IP targets just that address.
+cleanup_sockets() {
+  local origin filter=''
+  for origin; do
+    if [[ $origin == localhost:* ]]; then
+      filter+="${filter:+ or }src 127.0.0.1:${origin##*:} or src [::1]:${origin##*:}"
+    else
+      filter+="${filter:+ or }src $origin"
+    fi
   done
-  for pid in $(ss -Htlnp "( $filter )" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -un); do
+  ss -Htlnp "( $filter )"
+}
+
+# Skip services like T3 Code's, and T3 Code's own tools in ~/.t3.
+cleanup_listener_pids() {
+  local pid cgroup exe
+  for pid in $(cleanup_sockets "$@" | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -un); do
     cgroup=$(cut -d: -f3- "/proc/$pid/cgroup" 2>/dev/null) || continue
     exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || continue
     [[ $cgroup == *.service || $exe == "$HOME/.t3/"* ]] || echo "$pid"

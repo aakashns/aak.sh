@@ -1,6 +1,8 @@
 package remote
 
 import (
+	"fmt"
+	"net"
 	"os/exec"
 	"runtime"
 	"testing"
@@ -55,18 +57,21 @@ func TestQuickTunnelCleanup(t *testing.T) {
 source cleanup.sh
 # Load the generated functions without executing the daily cleanup.
 eval "$(cleanup_script | sed '$d')"
-test "$(quick_tunnel_port /usr/bin/node /pkg/bin/cf tunnels quick-start http://127.0.0.1:3000)" = 3000
-test "$(quick_tunnel_port cf tunnels quick-start localhost:5173)" = 5173
-test "$(quick_tunnel_port cf tunnels quick-start http://localhost:5173/app/)" = 5173
-test "$(quick_tunnel_port cf tunnels quick-start http://localhost)" = 80
-test "$(quick_tunnel_port cf tunnels quick-start https://localhost/ --log-level debug --allowed-mail user@example.com)" = 443
-test "$(quick_tunnel_port cf --quiet tunnels quick-start --log-level info 'https://[::1]:8443/app?q=1')" = 8443
-if quick_tunnel_port cloudflared tunnel --url http://127.0.0.1:3000; then exit 1; fi
-if quick_tunnel_port cloudflared tunnel --url http://127.0.0.1:3000 run my-tunnel; then exit 1; fi
-if quick_tunnel_port cf tunnels run main; then exit 1; fi
-if quick_tunnel_port cf tunnels quick-start http://localhost.example.org:443; then exit 1; fi
-if quick_tunnel_port cf tunnels quick-start http://localhost:3000@example.org; then exit 1; fi
-if quick_tunnel_port cf tunnels quick-start; then exit 1; fi
+test "$(quick_tunnel_origin /usr/bin/node /pkg/bin/cf tunnels quick-start http://127.0.0.1:3000)" = 127.0.0.1:3000
+test "$(quick_tunnel_origin cf tunnels quick-start localhost:5173)" = localhost:5173
+test "$(quick_tunnel_origin cf tunnels quick-start http://localhost:5173/app/)" = localhost:5173
+test "$(quick_tunnel_origin cf tunnels quick-start http://localhost)" = localhost:80
+test "$(quick_tunnel_origin cf tunnels quick-start https://localhost/ --log-level debug --allowed-mail user@example.com)" = localhost:443
+test "$(quick_tunnel_origin cf --quiet tunnels quick-start --log-level info 'https://[::1]:8443/app?q=1')" = '[::1]:8443'
+test "$(quick_tunnel_origin cf tunnels quick-start http://127.0.0.2:5173)" = 127.0.0.2:5173
+test "$(quick_tunnel_origin cf tunnels quick-start http://LOCALHOST:5173)" = localhost:5173
+if quick_tunnel_origin cf tunnels quick-start http://127.0.0.256:3000; then exit 1; fi
+if quick_tunnel_origin cloudflared tunnel --url http://127.0.0.1:3000; then exit 1; fi
+if quick_tunnel_origin cloudflared tunnel --url http://127.0.0.1:3000 run my-tunnel; then exit 1; fi
+if quick_tunnel_origin cf tunnels run main; then exit 1; fi
+if quick_tunnel_origin cf tunnels quick-start http://localhost.example.org:443; then exit 1; fi
+if quick_tunnel_origin cf tunnels quick-start http://localhost:3000@example.org; then exit 1; fi
+if quick_tunnel_origin cf tunnels quick-start; then exit 1; fi
 `)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
@@ -83,30 +88,87 @@ eval "$(cleanup_script | sed '$d')"
 cd "$1"
 # Limit real pgrep discovery to our children. Simulate the Node entry point
 # and keep the listener lookup isolated from the host.
-pgrep() { command pgrep -P "$$" "$@"; }
-cleanup_listener_pids() { echo "$*" > ports; }
-mkfifo ready hold
+pgrep() {
+  if [[ $* == *" -f "* ]]; then command pgrep -P "$$" "$@"; else command pgrep "$@"; fi
+}
+cleanup_listener_pids() { echo "$*" > origins; }
+mkfifo ready
 exec 3<>ready
-echo 'echo ready >&3; read -r -t 30 line <>hold' > cf
-cp cf cloudflared
-unset TUNNEL_NAME
-exec -a node bash "$PWD/cf" tunnels quick-start localhost:5173/app/ &
+# Simulate cf forwarding signals to a custom-named connector. The connector
+# serves the same /quicktunnel JSON as cloudflared in quick and named modes.
+cat > cf <<'EOF'
+python3 cloudflared-linux-arm64 &
+child=$!
+trap 'kill "$child"; wait "$child"; exit 0' TERM
+wait "$child"
+EOF
+cat > cloudflared-linux-arm64 <<'EOF'
+import http.server, json, os
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        assert self.path == "/quicktunnel"
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps({"hostname": os.getenv("TEST_HOST", "")}).encode())
+    def log_message(self, *args):
+        pass
+server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+os.write(3, b"ready\n")
+server.serve_forever()
+EOF
+unset TUNNEL_NAME TEST_HOST
+TEST_HOST=demo.trycloudflare.com exec -a node bash "$PWD/cf" tunnels quick-start localhost:5173/app/ &
 preview=$!
 TUNNEL_NAME=production exec -a node bash "$PWD/cf" tunnels quick-start http://localhost:4000 &
 configured=$!
 exec -a node bash "$PWD/cf" tunnels run production &
 named=$!
-TUNNEL_NAME=production bash cloudflared tunnel --url http://127.0.0.1:3000 &
-standalone=$!
-trap 'kill "$preview" "$configured" "$named" "$standalone" 2>/dev/null || true; wait' EXIT
+# Same command as a preview, but config selected a named tunnel.
+exec -a node bash "$PWD/cf" tunnels quick-start http://localhost:3000 &
+yaml=$!
+trap 'kill "$preview" "$configured" "$named" "$yaml" 2>/dev/null || true; wait' EXIT
 for _ in 1 2 3 4; do read -r -t 5 <&3; done
 cleanup_tunnels
-test "$(cat ports)" = 5173
+test "$(cat origins)" = localhost:5173
 if kill -0 "$preview" 2>/dev/null; then exit 1; fi
-for pid in "$configured" "$named" "$standalone"; do kill -0 "$pid"; done
+for pid in "$configured" "$named" "$yaml"; do kill -0 "$pid"; done
+# An unavailable metrics endpoint must not authorize cleanup.
+ss() { return 0; }
+rm origins
+if cleanup_tunnels 2> errors; then exit 1; fi
+grep -q "Could not verify tunnel mode" errors
+test ! -e origins
+for pid in "$configured" "$named" "$yaml"; do kill -0 "$pid"; done
 `, "test", t.TempDir())
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+func TestListenerAddresses(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("uses Linux ss")
+	}
+	v4, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer v4.Close()
+	port := v4.Addr().(*net.TCPAddr).Port
+	v6, err := net.Listen("tcp6", fmt.Sprintf("[::1]:%d", port))
+	if err != nil {
+		t.Skipf("IPv6 listener unavailable: %v", err)
+	}
+	defer v6.Close()
+	for _, addr := range []string{v4.Addr().String(), v6.Addr().String()} {
+		cmd := exec.Command("bash", "-euc", `
+source cleanup.sh
+eval "$(cleanup_script | sed '$d')"
+test "$(cleanup_sockets "$1" | awk '{print $4}')" = "$1"
+`, "test", addr)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v: %s", addr, err, out)
+		}
 	}
 }
 
@@ -132,7 +194,7 @@ EOF
 chmod +x "$HOME/.local/bin/opentunnel"
 cleanup_opentunnel
 test "$(cat "$HOME/removed")" = "$(printf 'demo\napi')"
-test "$(cat "$HOME/ports")" = "5173 3000"
+test "$(cat "$HOME/ports")" = "127.0.0.1:5173 localhost:3000"
 `, "test", t.TempDir())
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
