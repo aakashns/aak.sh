@@ -67,6 +67,8 @@ test "$(quick_tunnel_origin cf tunnels quick-start http://127.0.0.2:5173)" = 127
 test "$(quick_tunnel_origin cf tunnels quick-start http://LOCALHOST:5173)" = localhost:5173
 test "$(quick_tunnel_origin cf tunnels quick-start 'http://[0:0:0:0:0:0:0:1]:5173')" = '[::1]:5173'
 test "$(quick_tunnel_origin cf tunnels quick-start 'https://[0::0001]')" = '[::1]:443'
+test "$(quick_tunnel_origin cf tunnels quick-start 'http://[::ffff:127.0.0.2]:5173')" = 127.0.0.2:5173
+if quick_tunnel_origin cf tunnels quick-start 'http://[::ffff:192.0.2.1]:5173'; then exit 1; fi
 if quick_tunnel_origin cf tunnels quick-start 'http://[::2]:5173'; then exit 1; fi
 if quick_tunnel_origin cf tunnels quick-start http://127.0.0.256:3000; then exit 1; fi
 if quick_tunnel_origin cloudflared tunnel --url http://127.0.0.1:3000; then exit 1; fi
@@ -172,6 +174,35 @@ test "$(cleanup_sockets "$1" | awk '{print $4}')" = "$1"
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v: %s", addr, err, out)
 		}
+	}
+}
+
+func TestIPv4MappedListener(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("uses Linux ss")
+	}
+	// Go's net.Listen converts mapped addresses to native IPv4. Bind an
+	// explicit dual-stack socket to exercise the address printed by ss.
+	cmd := exec.Command("python3", "-I", "-c", `
+import socket, subprocess
+with socket.socket(socket.AF_INET6) as listener:
+    listener.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+    listener.bind(("::ffff:127.0.0.1", 0))
+    listener.listen()
+    port = listener.getsockname()[1]
+    with socket.create_connection(("127.0.0.1", port), timeout=2):
+        subprocess.run(["bash", "-euc", """
+source cleanup.sh
+eval "$(cleanup_script | sed '$d')"
+listeners() { cleanup_sockets "$1:$2" | awk '{print $4}'; }
+test "$(listeners 127.0.0.1 "$1")" = "[::ffff:127.0.0.1]:$1"
+test "$(listeners localhost "$1")" = "[::ffff:127.0.0.1]:$1"
+test -z "$(listeners 127.0.0.2 "$1")"
+test -z "$(listeners '[::1]' "$1")"
+""", "test", str(port)], check=True)
+`)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
 	}
 }
 

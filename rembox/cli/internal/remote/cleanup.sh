@@ -159,6 +159,8 @@ try:
         sys.exit(1)
     if host != "localhost":
         ip = ipaddress.ip_address(host)
+        if ip.version == 6 and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
         if not ip.is_loopback:
             sys.exit(1)
         host = f"[{ip}]" if ip.version == 6 else str(ip)
@@ -257,7 +259,12 @@ cleanup_sockets() {
   done
   ss -Htlnp | awk -v addresses="${addresses[*]}" '
     BEGIN { n = split(addresses, a); for (i = 1; i <= n; i++) wanted[a[i]] = 1 }
-    $4 in wanted
+    # Linux displays IPv4 listeners on AF_INET6 sockets as [::ffff:a.b.c.d].
+    {
+      addr = $4
+      if (sub(/^\[::ffff:/, "", addr)) sub(/\]/, "", addr)
+      if (addr in wanted) print
+    }
   '
 }
 
