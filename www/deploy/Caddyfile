@@ -13,8 +13,7 @@
 	encode zstd gzip
 	header X-Content-Type-Options nosniff
 	# Preserve sample addresses in docs and terminal output through Cloudflare.
-	header Cache-Control no-transform
-	header /install.sh Cache-Control "no-cache, no-transform"
+	header ?Cache-Control no-transform
 }
 
 (static) {
@@ -52,11 +51,13 @@ http://deaddict.aak.sh {
 }
 
 http://dui.aak.sh {
+	header /install.sh Cache-Control "no-cache, no-transform"
 	import site
 	reverse_proxy 127.0.0.1:44200
 }
 
 http://logspace.aak.sh {
+	header /install.sh Cache-Control "no-cache, no-transform"
 	import site
 	root * ./logspace/site/dist
 	header /install.sh Content-Type "text/plain; charset=utf-8"
@@ -88,6 +89,7 @@ http://screentimer.aak.sh {
 }
 
 http://writui.aak.sh {
+	header /install.sh Cache-Control "no-cache, no-transform"
 	import static writui
 	import not_found
 }
