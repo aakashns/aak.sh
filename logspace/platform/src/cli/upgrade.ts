@@ -55,7 +55,10 @@ export const upgrade = Effect.fn('upgrade')(
           fail(`Can't replace ${binary}. Run it as a user who can, e.g. with sudo.`),
         ),
       )
+    let base = releases || RELEASES_URL
+    let releaseTag = namespaced ? `logspace-v${version}` : `v${version}`
     if (!yes) {
+      yield* Console.log(`What's new: ${base}/tag/${releaseTag}`)
       let confirmed = yield* Prompt.run(
         Prompt.Confirm({ message: `Replace LogSpace ${VERSION} at ${binary} with ${version}?` }),
       ).pipe(Effect.catchTag('QuitError', () => Effect.succeed(false)))
@@ -63,8 +66,7 @@ export const upgrade = Effect.fn('upgrade')(
     }
 
     let asset = `logspace-${target}`
-    let prefix = namespaced ? 'logspace-v' : 'v'
-    let releaseUrl = `${releases || RELEASES_URL}/download/${prefix}${version}`
+    let releaseUrl = `${base}/download/${releaseTag}`
     yield* Console.log(`Downloading ${releaseUrl}/${asset}...`)
     let sums = new TextDecoder().decode(yield* download(`${releaseUrl}/SHA256SUMS`))
     // sha256sum writes "<hash>  <name>", or "<hash> *<name>" for a file it read as binary.
