@@ -25,3 +25,7 @@ The three rates are base input, cache read and output in USD per million tokens.
 Long-context tiers, cache writes, image fees and other charges can differ.
 An em dash means the rate is missing. For a model whose name differs from the
 catalog ID, add a verified match in [pricing.js](site/public/pricing.js).
+
+The local model marks come from [Lobe Icons](https://github.com/lobehub/lobe-icons)
+1.107.0 ([MIT license](site/public/logos/LICENSE.txt)). Use `data-family` on a
+lab label to override its default mark for a distinct model family.
