@@ -97,7 +97,6 @@ jobs:
         run: |
           (cd dist && sha256sum writui-* > SHA256SUMS)
           cp writui/install.sh dist/
-          # GitHub's generated notes: the PRs merged since the last writui release.
-          prev=$(git describe --tags --abbrev=0 --match 'writui-v*' "$GITHUB_SHA")
+          notes=$(bash "$GITHUB_WORKSPACE/.github/release-notes.sh" writui)
           gh release create "writui-v$VERSION" dist/* --target "$GITHUB_SHA" \
-            --title "writui $VERSION" --generate-notes --notes-start-tag "$prev"
+            --title "writui $VERSION" --notes "$notes"

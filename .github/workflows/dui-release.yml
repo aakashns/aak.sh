@@ -161,8 +161,6 @@ jobs:
           TAG: dui-v${{ needs.version.outputs.version }}
         run: |
           sha256sum -- dui-* > SHA256SUMS
-          previous=$(git describe --tags --abbrev=0 --match 'dui-v*' "$GITHUB_SHA" 2>/dev/null || true)
-          notes=(--notes "The first release of dui.")
-          [ -n "$previous" ] && notes=(--generate-notes --notes-start-tag "$previous")
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" "${notes[@]}" \
+          notes=$(bash "$GITHUB_WORKSPACE/.github/release-notes.sh" dui)
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes "$notes" \
             -- dui-* SHA256SUMS

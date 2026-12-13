@@ -49,6 +49,8 @@ jobs:
       created: ${{ steps.publish.outputs.created }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - id: publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,9 +60,11 @@ jobs:
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE/deaddict/package.sh" deaddict.zip
           sha256sum deaddict.zip > SHA256SUMS
+          notes=$(bash "$GITHUB_WORKSPACE/.github/release-notes.sh" deaddict)
+          notes+=$'\n\nSee [installation instructions](https://deaddict.aak.sh/#install).'
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --latest=false --title "Deaddict ${TAG#deaddict-v}" \
-            --notes 'See [installation instructions](https://deaddict.aak.sh/#install).' deaddict.zip SHA256SUMS
+            --notes "$notes" deaddict.zip SHA256SUMS
           echo "created=true" >> "$GITHUB_OUTPUT"
 
   store:
