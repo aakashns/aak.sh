@@ -40,7 +40,13 @@ const seeding = Effect.runPromise(
     yield* seedMedia
     yield* seedDatabase
     // So share buttons and feeds link to this server rather than the tests' example.com.
-    yield* (yield* SiteConfigCommands).save({ ...TEST_SITE_CONFIG, siteUrl: origin })
+    yield* (yield* SiteConfigCommands).save({
+      ...TEST_SITE_CONFIG,
+      siteUrl: origin,
+      aboutEnabled: 'on',
+      aboutText:
+        'Welcome to my test site. I use this space to try out new posts, photos, and links.',
+    })
     yield* (yield* SiteConfigCommands).saveEmail({
       provider: 'ses',
       fromName: TEST_SITE_CONFIG.siteTitle,

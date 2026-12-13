@@ -53,7 +53,6 @@ function BackHome(): Html {
 export function AboutPage({ text }: { text: string }): Html {
   return (
     <article class="post-page">
-      <h1 class="page-title">About</h1>
       <Caption html={renderCaption(text)} />
       <BackHome />
     </article>

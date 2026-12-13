@@ -92,8 +92,9 @@ await Effect.runPromise(
         heroHeading: "Hi, I’m Mira.",
         heroSubheading:
           "I draw, take the long way home, and collect little moments. This is where I keep them.",
-        aboutEnabled: "",
-        aboutText: "",
+        aboutEnabled: "on",
+        aboutText:
+          "I’m Mira, an illustrator in Portland. I keep a sketchbook in my bag and a spare pencil in the pocket of every coat.\n\nThis is where I share drawings from my walks, notes from the coast, and the occasional wonky coffee cup.",
         bannerImageAlt:
           "An illustration of layered hills at dawn in soft pinks and purples.",
       },
