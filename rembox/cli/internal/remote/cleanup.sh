@@ -157,7 +157,9 @@ try:
     host = url.hostname
     if not host or "%" in host or url.port == 0:
         sys.exit(1)
-    if host != "localhost":
+    if host == "localhost.":
+        host = "localhost"
+    elif host != "localhost":
         ip = ipaddress.ip_address(host)
         if ip.version == 6 and ip.ipv4_mapped:
             ip = ip.ipv4_mapped

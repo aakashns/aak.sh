@@ -65,6 +65,8 @@ test "$(quick_tunnel_origin cf tunnels quick-start https://localhost/ --log-leve
 test "$(quick_tunnel_origin cf --quiet tunnels quick-start --log-level info 'https://[::1]:8443/app?q=1')" = '[::1]:8443'
 test "$(quick_tunnel_origin cf tunnels quick-start http://127.0.0.2:5173)" = 127.0.0.2:5173
 test "$(quick_tunnel_origin cf tunnels quick-start http://LOCALHOST:5173)" = localhost:5173
+test "$(quick_tunnel_origin cf tunnels quick-start http://localhost.:5173)" = localhost:5173
+if quick_tunnel_origin cf tunnels quick-start http://localhost..:5173; then exit 1; fi
 test "$(quick_tunnel_origin cf tunnels quick-start 'http://[0:0:0:0:0:0:0:1]:5173')" = '[::1]:5173'
 test "$(quick_tunnel_origin cf tunnels quick-start 'https://[0::0001]')" = '[::1]:443'
 test "$(quick_tunnel_origin cf tunnels quick-start 'http://[::ffff:127.0.0.2]:5173')" = 127.0.0.2:5173
@@ -184,10 +186,17 @@ func TestIPv4MappedListener(t *testing.T) {
 	// Go's net.Listen converts mapped addresses to native IPv4. Bind an
 	// explicit dual-stack socket to exercise the address printed by ss.
 	cmd := exec.Command("python3", "-I", "-c", `
-import socket, subprocess
-with socket.socket(socket.AF_INET6) as listener:
+import errno, socket, subprocess, sys
+try:
+    listener = socket.socket(socket.AF_INET6)
     listener.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
     listener.bind(("::ffff:127.0.0.1", 0))
+except OSError as err:
+    if err.errno in (errno.EAFNOSUPPORT, errno.EPROTONOSUPPORT, errno.ENOPROTOOPT, errno.EADDRNOTAVAIL):
+        print(err)
+        sys.exit(77)
+    raise
+with listener:
     listener.listen()
     port = listener.getsockname()[1]
     with socket.create_connection(("127.0.0.1", port), timeout=2):
@@ -202,6 +211,9 @@ test -z "$(listeners '[::1]' "$1")"
 """, "test", str(port)], check=True)
 `)
 	if out, err := cmd.CombinedOutput(); err != nil {
+		if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 77 {
+			t.Skipf("IPv4-mapped IPv6 socket unavailable: %s", out)
+		}
 		t.Fatalf("%v: %s", err, out)
 	}
 }
