@@ -36,8 +36,59 @@ add_caddy_repo() {
   fi
   rm -rf "$dir"
   if [[ $changed == yes ]]; then
-    ok "apt installs Caddy from Caddy's apt repo, and update upgrades it."
+    ok "apt installs Caddy from Caddy's apt repo."
   else
     ok "apt installs Caddy from Caddy's apt repo already."
   fi
+}
+
+CADDY_BIN=/usr/bin/caddy
+
+# Caddy's Debian instructions (caddyserver.com/docs/build) keep the package
+# for its service files and divert apt's binary so upgrades keep the plugin.
+setup_caddy_cloudflare() {
+  step "Install Caddy's Cloudflare DNS plugin"
+  local bin=$CADDY_BIN stock=$CADDY_BIN.default custom=$CADDY_BIN.rembox
+  local dir have latest action=(add-package github.com/caddy-dns/cloudflare)
+  if "$bin" list-modules | grep -Fx dns.providers.cloudflare >/dev/null; then
+    if [[ ! $bin -ef $custom || ! -x $stock ]]; then
+      ok "Caddy already includes Cloudflare DNS."
+      return
+    fi
+    have=$("$bin" version)
+    latest=$("$stock" version)
+    have=${have#v}
+    latest=${latest#v}
+    if ! dpkg --compare-versions "${have%% *}" lt "${latest%% *}"; then
+      ok "Caddy already includes Cloudflare DNS and is up to date."
+      return
+    fi
+    action=(upgrade)
+  elif [[ -L $bin || -e $stock || -e $custom ]]; then
+    warn "Caddy already has a custom installation. Add github.com/caddy-dns/cloudflare to it manually."
+    checklist warn ", but skipped Cloudflare DNS for custom Caddy"
+    return
+  fi
+
+  # add-package and upgrade replace their own executable. Check the result
+  # on a copy before changing the command or restarting a running service.
+  dir=$(mktemp -d)
+  run cp "$bin" "$dir/caddy"
+  if ! run "$dir/caddy" "${action[@]}" ||
+    ! "$dir/caddy" list-modules | grep -Fx dns.providers.cloudflare >/dev/null; then
+    rm -rf "$dir"
+    warn "Couldn't download Caddy with Cloudflare DNS. Keeping the current binary. Run rembox setup again later."
+    checklist warn ", but couldn't install or update Cloudflare DNS for Caddy"
+    return
+  fi
+  run install -m 755 "$dir/caddy" "$custom.new"
+  rm -rf "$dir"
+  run mv -f "$custom.new" "$custom"
+  if [[ ! $bin -ef $custom ]]; then
+    run dpkg-divert --divert "$stock" --rename "$bin"
+    run update-alternatives --install "$bin" caddy "$stock" 10
+    run update-alternatives --install "$bin" caddy "$custom" 50
+  fi
+  run systemctl try-restart caddy.service
+  ok "Caddy includes Cloudflare DNS."
 }

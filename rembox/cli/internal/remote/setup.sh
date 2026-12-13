@@ -71,6 +71,7 @@ main() {
     setup_nat64
     checklist_send
     install_basics
+    setup_caddy_cloudflare
     install_go
     checklist_send
     add_user "$default_user"

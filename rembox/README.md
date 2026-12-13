@@ -27,7 +27,7 @@ Run `rembox setup` to begin setting up a remote server.
 - [`swap.sh`](cli/internal/remote/swap.sh): adds a swap file as big as memory, up to 4 GiB.
 - [`git.sh`](cli/internal/remote/git.sh): has apt install gh from GitHub's apt repo; later, as your user, sets your name and email for git and logs gh in to GitHub.
 - [`postgres.sh`](cli/internal/remote/postgres.sh): has apt install PostgreSQL from PostgreSQL's apt repo, with PostgreSQL's own script; later, adds a PostgreSQL superuser for your user, so it can run psql as itself.
-- [`caddy.sh`](cli/internal/remote/caddy.sh): has apt install Caddy from Caddy's apt repo, as Caddy's docs do.
+- [`caddy.sh`](cli/internal/remote/caddy.sh): installs Caddy from its apt repo, then adds the Cloudflare DNS plugin.
 - [`update.sh`](cli/internal/remote/update.sh): upgrades packages, turns on daily security updates, after which apt cleans up, and installs dev tools (Podman, and fzf, zoxide and Zellij from their latest releases).
 - [`cleanup.sh`](cli/internal/remote/cleanup.sh): keeps the journal under 500 MB; later, as your user, adds a timer that cleans up every day at 4 AM, your Mac's time: it removes opentunnel's routes and stops the dev servers behind them, stops containers, and prunes caches.
 - [`nat64.sh`](cli/internal/remote/nat64.sh): if the server has only IPv6, looks up names with public DNS64 resolvers, to reach sites with only IPv4, like GitHub, through NAT64.
@@ -43,6 +43,24 @@ Run `rembox setup` to begin setting up a remote server.
 - [`fail2ban.sh`](cli/internal/remote/fail2ban.sh): bans IP addresses that keep failing to log in.
 - [`locale.sh`](cli/internal/remote/locale.sh): adds your Mac's locale, so programs on the server don't warn.
 - [`restart.sh`](cli/internal/remote/restart.sh): restarts the server, if an update needs it and you agree.
+
+## Certificates behind Cloudflare’s proxy
+
+Rembox includes [Caddy’s Cloudflare DNS plugin](https://github.com/caddy-dns/cloudflare).
+To get and renew certificates while the proxy stays on, give the Caddy service a
+`CF_API_TOKEN` environment variable with Zone Read and DNS Edit permissions for
+the relevant zone. Add this to the site block in your Caddyfile and reload Caddy.
+
+```caddyfile
+tls {
+    dns cloudflare {env.CF_API_TOKEN}
+}
+```
+
+Setup leaves your Caddyfile, DNS records and tokens alone. It uses
+[Caddy’s Debian alternatives](https://caddyserver.com/docs/build) so apt updates
+the stock binary separately. Run `rembox setup` again to refresh the active build
+when apt ships a newer Caddy.
 
 ## Development
 
