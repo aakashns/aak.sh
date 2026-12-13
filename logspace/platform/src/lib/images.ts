@@ -3,6 +3,7 @@
 // worker thread, so a big photo's resize doesn't hold up other requests.
 import { readFileSync } from 'node:fs'
 import { Context, Effect, Layer, Predicate, Schema } from 'effect'
+import { decode as decodeJpeg, encode } from 'jpeg-js'
 
 import type { SiteImage, SiteImageKind } from '../data/site/site.ts'
 import defaultIconPath from './default-icon.png' with { type: 'file' }
@@ -56,7 +57,7 @@ export class Images extends Context.Service<
     readonly resize: (
       bytes: Uint8Array,
       width: number,
-      format?: 'webp' | 'jpeg',
+      format?: 'webp' | 'jpeg' | 'play',
     ) => Effect.Effect<Uint8Array, ImageUnreadable>
     readonly processSiteImage: (
       kind: SiteImageKind,
@@ -81,10 +82,12 @@ export class Images extends Context.Service<
         resize: (bytes, width, format = 'webp') =>
           Effect.tryPromise({
             try: () =>
-              new Bun.Image(bytes)
-                .resize(width, undefined, { withoutEnlargement: true })
-                [format]({ quality: 78 })
-                .bytes(),
+              format === 'play'
+                ? playPreview(bytes, width)
+                : new Bun.Image(bytes)
+                    .resize(width, undefined, { withoutEnlargement: true })
+                    [format]({ quality: 78 })
+                    .bytes(),
             catch: (cause) => new ImageUnreadable({ cause }),
           }),
         processSiteImage,
@@ -250,4 +253,30 @@ function toIco(png: Uint8Array, size: number): Uint8Array<ArrayBuffer> {
 // The first 12 hex digits of a SHA-256, which names a version of a file in its URLs.
 export function hash(bytes: Uint8Array): string {
   return new Bun.CryptoHasher('sha256').update(bytes).digest('hex').slice(0, 12)
+}
+
+// Email clients can strip positioning styles. Bake the button into a cached JPEG instead.
+// Bound both dimensions before decoding pixels on the main thread.
+async function playPreview(bytes: Uint8Array, width: number) {
+  let jpeg = await new Bun.Image(bytes)
+    .resize(width, 1200, { fit: 'inside' })
+    .jpeg({ quality: 92 })
+    .bytes()
+  let image = decodeJpeg(jpeg, { useTArray: true })
+  let cx = image.width / 2
+  let cy = image.height / 2
+  let radius = Math.min(cx, cy) * 0.2
+  for (let y = Math.floor(cy - radius); y < cy + radius; y++) {
+    for (let x = Math.floor(cx - radius); x < cx + radius; x++) {
+      let dx = (x + 0.5 - cx) / radius
+      let dy = (y + 0.5 - cy) / radius
+      if (dx * dx + dy * dy > 1) continue
+      let triangle = dx >= -0.28 && dx + 1.6 * Math.abs(dy) <= 0.52
+      let offset = (y * image.width + x) * 4
+      for (let i = offset; i < offset + 3; i++) {
+        image.data[i] = triangle ? 255 : (image.data[i] ?? 0) * 0.32
+      }
+    }
+  }
+  return encode(image, 85).data
 }

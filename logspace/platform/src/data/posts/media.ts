@@ -11,7 +11,7 @@ import { PostQueries } from './queries.ts'
 
 type Options = {
   readonly unpublished?: boolean | undefined
-  readonly format?: 'webp' | 'jpeg' | undefined
+  readonly format?: 'webp' | 'jpeg' | 'play' | undefined
 }
 
 export class PostMedia extends Context.Service<
@@ -70,7 +70,7 @@ export class PostMedia extends Context.Service<
         width: number,
         version: string,
         key: string,
-        format: 'webp' | 'jpeg',
+        format: 'webp' | 'jpeg' | 'play',
       ) =>
         Effect.gen(function* () {
           let file = yield* storage.get(mediaKeys.postFile(id, name))
@@ -97,7 +97,7 @@ export class PostMedia extends Context.Service<
         let info = yield* posts.imageInfo(id, name)
         if (info?.version !== version) return undefined
         let format = options?.format ?? 'webp'
-        let key = `${mediaKeys.variants(id, name)}${width}-${version}.${format === 'jpeg' ? 'jpg' : 'webp'}`
+        let key = `${mediaKeys.variants(id, name)}${width}-${version}.${format === 'play' ? 'play.jpg' : format === 'jpeg' ? 'jpg' : 'webp'}`
         let existing = yield* storage.get(key)
         if (existing) return existing
 

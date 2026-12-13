@@ -191,6 +191,7 @@ test('a video and its poster publish with playable public media', async ({ page 
   await caption(page, 'Flower video')
   await upload(page, 'Add a video', video)
   await expect(page.locator('#composer-media video')).toHaveAttribute('src', /flower.mp4/)
+  await expect(page.locator('#composer-media video')).toHaveAttribute('poster', /poster.jpg/)
   // With a video, the photo button adds its poster.
   await upload(page, 'Add photos', photo)
   await expect(page.locator('#composer-media video')).toHaveAttribute('poster', /hike-1.jpg/)

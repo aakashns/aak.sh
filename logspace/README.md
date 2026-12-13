@@ -10,7 +10,7 @@ Website: [logspace.aak.sh](https://logspace.aak.sh/)
 
 ## Deploy
 
-You need a Linux server (Ubuntu or Debian, x64 or arm64), [Caddy](https://caddyserver.com/docs/install) installed, and a domain pointing to the server. Open ports 80 and 443; keep port 44100 private.
+You need a Linux server (Ubuntu or Debian, x64 or arm64), [Caddy](https://caddyserver.com/docs/install) installed, FFmpeg for automatic video posters (`sudo apt install ffmpeg`), and a domain pointing to the server. Open ports 80 and 443; keep port 44100 private.
 
 ```sh
 curl -fsSL https://logspace.aak.sh/install.sh | sh

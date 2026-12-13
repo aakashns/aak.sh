@@ -167,6 +167,46 @@ describe('a new post', () => {
     expect(html).not.toContain('--background:light-dark(')
   })
 
+  it('links the video preview to the post, with a text fallback without a poster', async () => {
+    await subscribe('ada@example.com')
+    for (let id of ['emailed006', 'emailed007']) {
+      let clip = id === 'emailed006' ? Bun.file('test/content/posts/steq6e0rsh/flower.mp4') : 'v'
+      let upload = await composerPost('/admin/posts/media', [
+        ['post_id', id],
+        ['video_upload', new File([clip], 'clip.mp4', { type: 'video/mp4' })],
+      ])
+      let fields: [string, string][] = [
+        ['post_id', id],
+        ['video', 'clip.mp4'],
+      ]
+      if (id === 'emailed006') {
+        expect(await upload.text()).toContain('name="poster" value="poster.jpg"')
+        fields.push(['poster', 'poster.jpg'])
+      }
+      await publish(fields)
+    }
+    await sent(2)
+    let html = defined(
+      emails.find((email) => email.text.includes('emailed006')),
+      'video',
+    ).html
+    expect(html).not.toContain('<video')
+    let url = capture(
+      html,
+      /<a href="https:\/\/example.com\/posts\/emailed006"><img src="https:\/\/example.com([^"]+)" alt="Watch video"/,
+    ).replaceAll('&amp;', '&')
+    expect(url).toEndWith('&format=play')
+    let response = await app.fetch(url)
+    expect(response.headers.get('content-type')).toContain('image/jpeg')
+    let bytes = await response.bytes()
+    expect((await new Bun.Image(bytes).metadata()).width).toBeGreaterThan(0)
+    expect(
+      emails.some((email) =>
+        email.html.includes('<a href="https://example.com/posts/emailed007">▶ Watch video</a>'),
+      ),
+    ).toBe(true)
+  })
+
   it('is emailed once: not when it’s edited, or posted again', async () => {
     await subscribe('ada@example.com')
     let fields: [string, string][] = [
