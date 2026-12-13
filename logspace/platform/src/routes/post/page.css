@@ -12,7 +12,6 @@
   .back-home {
     align-self: flex-start;
     margin-inline-start: -0.625rem;
-    margin-block-start: 1rem;
     color: var(--muted-foreground);
   }
 
