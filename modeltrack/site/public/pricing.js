@@ -1,5 +1,3 @@
-const pricing = document.querySelector("#pricing");
-const statusText = pricing.querySelector('[role="status"]');
 const providers = { OpenAI: "openai", Anthropic: "anthropic", Google: "google", xAI: "x-ai" };
 
 // Only map alternate names when they identify the same release.
@@ -31,7 +29,6 @@ function perMillion(value) {
   return Number.isFinite(amount) && amount >= 0 ? dollars.format(amount) : "—";
 }
 
-pricing.hidden = false;
 document.querySelector("main").classList.add("with-prices");
 
 window.addEventListener("load", async () => {
@@ -44,7 +41,6 @@ window.addEventListener("load", async () => {
     const { data } = await response.json();
     const prices = new Map(data.map(model => [model.id, model.pricing]));
     const links = document.querySelectorAll("li a");
-    let matches = 0;
     for (const link of links) {
       const name = link.querySelector("strong").textContent;
       const lab = link.querySelector("[data-lab]").dataset.lab;
@@ -52,6 +48,7 @@ window.addEventListener("load", async () => {
       const price = prices.get(providers[lab] + "/" + slug);
       const rates = document.createElement("small");
       rates.className = "rates";
+      rates.title = "Base prices in USD per million tokens";
       for (const [label, value] of [
         ["Input", price?.prompt],
         ["Cached input", price?.input_cache_read],
@@ -60,15 +57,14 @@ window.addEventListener("load", async () => {
         const cell = document.createElement("b");
         cell.dataset.label = label;
         cell.textContent = perMillion(value);
-        cell.setAttribute("aria-label", label + " " + cell.textContent);
+        cell.setAttribute("aria-label", label + " " + cell.textContent + " per million tokens");
         rates.append(cell);
       }
-      if (price?.prompt != null || price?.completion != null) matches++;
-      else rates.classList.add("missing");
+      if (!price) rates.classList.add("missing");
       link.append(rates);
     }
-    statusText.textContent = matches ? `Rates for ${matches} of ${links.length} models` : "Prices unavailable";
   } catch {
-    statusText.textContent = "Prices unavailable";
+    // Keep the original release list usable when the catalog is offline.
+    document.querySelector("main").classList.remove("with-prices");
   }
 }, { once: true });

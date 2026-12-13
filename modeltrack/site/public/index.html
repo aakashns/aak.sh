@@ -14,7 +14,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <main>
@@ -29,11 +29,7 @@
       <button data-lab="Google" aria-pressed="false">Google</button>
       <button data-lab="xAI" aria-pressed="false">xAI</button>
     </div>
-    <p id="pricing" hidden>
-      <a href="https://openrouter.ai/models">OpenRouter ↗</a> · Base prices in USD per 1M tokens
-      <span role="status">Loading prices…</span>
-    </p>
-    <div class="columns" aria-hidden="true"><span>Model</span><span>Lab</span><span>Release date</span><span class="rates"><b>Input</b><b>Cached input</b><b>Output</b></span></div>
+    <div class="columns" aria-hidden="true"><span>Model</span><span>Lab</span><span>Release date</span><span class="rates" title="USD per million tokens"><b>Input</b><b>Cached input</b><b>Output</b></span></div>
     <ol aria-label="Releases">
       <li><a href="https://developers.openai.com/api/docs/changelog#:~:text=GPT-6.3%20Astra%20is%20available%20in%20the%20Responses%20API"><strong>GPT-6.3 Astra</strong><span data-lab="OpenAI">OpenAI</span><time datetime="2026-12-11">Dec 11, 2026</time></a></li>
       <li><a href="https://ai.google.dev/gemini-api/docs/changelog#12-10-2026"><strong>Gemini Transcribe 1</strong><span data-lab="Google">Google</span><time datetime="2026-12-10">Dec 10, 2026</time></a></li>
@@ -285,6 +281,6 @@
       });
     }
   </script>
-  <script src="pricing.js" defer></script>
+  <script src="pricing.js?v=4" defer></script>
 </body>
 </html>
