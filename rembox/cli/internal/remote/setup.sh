@@ -6,8 +6,7 @@
 #   setup.sh start DEFAULT_USER DEFAULT_PORT LOGIN_PORT NAME
 #     As root, as the user you log in as, on LOGIN_PORT: checks that rembox
 #     can set up the server, makes NAME its hostname, adds swap, has apt
-#     install gh from GitHub's apt repo, PostgreSQL from PostgreSQL's, and
-#     Caddy from Caddy's,
+#     install gh from GitHub's apt repo and PostgreSQL from PostgreSQL's,
 #     installs the latest version of every
 #     package, has unattended-upgrades install security updates every day,
 #     and apt clean up after it, keeps the system journal small,
@@ -28,8 +27,7 @@
 #     may be empty), installs the latest bun, Node, Python and Rust, or asks to
 #     upgrade them, then installs the coding agents USER picks, and logs them
 #     in, installs the latest Playwright, with Chromium, for them, cf,
-#     Cloudflare's CLI, and the latest opentunnel, connected, for dev server
-#     links, writes instructions for them about the server, installs T3 Code,
+#     Cloudflare's CLI, writes instructions about the server, installs T3 Code,
 #     connected to USER's devices with T3 Connect, and has a timer clean up the
 #     server every day at 4 AM in TIMEZONE, your Mac's (or the server's, if
 #     it's empty). Then carries on with finish, in the same session, so ssh
@@ -63,7 +61,6 @@ main() {
     checklist_send
     add_gh_repo
     add_postgres_repo
-    add_caddy_repo
     update
     setup_auto_upgrades
     limit_journal
@@ -94,8 +91,6 @@ main() {
     setup_playwright
     checklist_send
     setup_cloudflare
-    checklist_send
-    setup_opentunnel
     checklist_send
     setup_agent_instructions
     checklist_send

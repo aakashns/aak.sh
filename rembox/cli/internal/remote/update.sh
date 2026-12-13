@@ -90,7 +90,7 @@ install_packages() {
 # (Zellij).
 BASIC_PACKAGES=(
   build-essential git gh curl wget zip unzip jq ripgrep fd-find htop zsh
-  nano man-db dnsutils ufw qrencode postgresql caddy ffmpeg podman
+  nano man-db dnsutils ufw qrencode postgresql ffmpeg podman
 )
 
 # install_basics: installs BASIC_PACKAGES, the ones that aren't installed yet,

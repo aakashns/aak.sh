@@ -1,9 +1,8 @@
 # cleanup.sh: keeps the server from running out of CPU, memory or disk. A
 # systemd timer of your user's runs rembox's cleanup every day at 4 AM, your
-# Mac's time: it removes opentunnel's routes and stops the dev servers behind
-# them, stops Playwright's browsers and every container, and prunes caches.
-# Servers you run yourself, without a route, keep running. The rest clean up after
-# themselves, as setup sets them to: T3 Code deletes old worktrees and logs
+# Mac's time: it closes cf previews and legacy OpenTunnel routes, stops their
+# dev servers, Playwright's browsers and every container, and prunes caches.
+# T3 Code deletes old worktrees and logs
 # (see t3_settings), apt its downloads and unused packages (see
 # setup_auto_upgrades), and journald keeps its logs under JOURNAL_MAX.
 
@@ -91,7 +90,7 @@ setup_cleanup() {
       return
     fi
   fi
-  ok "Every day at 4 AM ($tz), rembox removes opentunnel's routes and stops the dev servers behind them, stops Playwright's browsers and containers, and prunes caches. To run it now: systemctl --user start rembox-cleanup"
+  ok "Every day at 4 AM ($tz), rembox closes cf previews and any legacy OpenTunnel routes, stops their dev servers, Playwright's browsers and containers, and prunes caches. To run it now: systemctl --user start rembox-cleanup"
   checklist ok "Cleans up daily at 4 AM ($tz)"
 }
 
@@ -103,8 +102,9 @@ cleanup_script() {
   echo "# rembox's daily cleanup. Written by rembox setup, which rewrites it."
   echo '# rembox-cleanup.timer runs it. To run it now: systemctl --user start rembox-cleanup'
   echo 'set -uo pipefail'
-  declare -f cleanup_all cleanup_tunnels cleanup_listener_pids cleanup_playwright \
-    cleanup_stop cleanup_containers cleanup_caches
+  declare -f cleanup_all cleanup_tunnels quick_tunnel_origin is_quick_tunnel cleanup_opentunnel \
+    cleanup_dev_servers cleanup_sockets cleanup_listener_pids cleanup_playwright cleanup_stop \
+    cleanup_containers cleanup_caches
   # shellcheck disable=SC2016 # "$@" is the script's
   echo 'cleanup_all "$@"'
 }
@@ -113,7 +113,7 @@ cleanup_script() {
 # fails if any did, saying which.
 cleanup_all() {
   local part status=0
-  for part in cleanup_tunnels cleanup_containers cleanup_playwright cleanup_caches; do
+  for part in cleanup_tunnels cleanup_opentunnel cleanup_containers cleanup_playwright cleanup_caches; do
     if ! "$part"; then
       echo "$part failed" >&2
       status=1
@@ -122,45 +122,158 @@ cleanup_all() {
   return "$status"
 }
 
-# cleanup_tunnels: removes every opentunnel route, so no dev server stays
-# public, and stops the dev servers they led to: what listens on a route's
-# port on this server. The tunnel stays connected, for the next route.
-# `opentunnel route list` shows each route as
-# "NAME.TUNNEL.opentunnel.xyz  →  127.0.0.1:PORT". A program that restarts its
-# server when it stops gets 3 tries; it fails if one is still listening after
-# them. Says what it stops by ID and name only, as a command line can hold a
-# secret.
+# Track the cf command that owns the preview. cf forwards SIGTERM to its
+# connector, whose name and arguments can also be used by production tunnels.
+# Only accept a local origin as the positional argument to tunnels quick-start.
+quick_tunnel_origin() {
+  local expected
+  (($#)) || return 1
+  [[ ${1##*/} != node ]] || shift
+  [[ $# -ge 4 && ${1##*/} == cf ]] || return 1
+  shift
+  # Strip options before each positional argument, including global cf flags.
+  for expected in tunnels quick-start url; do
+    while [[ ${1-} == -* ]]; do
+      case $1 in
+        -q|--quiet|--*=*) shift ;;
+        -z|--zone|--profile|-m|--mode|--persist-to|--allowed-mail|--log-level) shift 2 || return 1 ;;
+        *) return 1 ;;
+      esac
+    done
+    [[ $expected != url ]] || break
+    [[ ${1-} == "$expected" ]] || return 1
+    shift
+  done
+  [[ ${1-} ]] || return 1
+  # Use the system Python's URL and IP parsers to normalize loopback
+  # literals without resolving hostnames. Keep the supplied URL off argv.
+  printf '%s' "$1" | python3 -I -c '
+import ipaddress, sys
+from urllib.parse import urlsplit
+
+raw = sys.stdin.read()
+try:
+    url = urlsplit(raw if raw.lower().startswith(("http://", "https://")) else "http://" + raw)
+    host = url.hostname
+    if not host or "%" in host or url.port == 0:
+        sys.exit(1)
+    if host == "localhost.":
+        host = "localhost"
+    elif host != "localhost":
+        ip = ipaddress.ip_address(host)
+        if ip.version == 6 and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        if not ip.is_loopback:
+            sys.exit(1)
+        host = f"[{ip}]" if ip.version == 6 else str(ip)
+    port = url.port or (443 if url.scheme == "https" else 80)
+    print(f"{host}:{port}")
+except ValueError:
+    sys.exit(1)
+'
+}
+
+# The same cf command can start a named tunnel via cloudflared's environment
+# or YAML config. Its local metrics endpoint reports an empty hostname in
+# that case. Only query sockets owned by cf's children, never the origin.
+is_quick_tunnel() {
+  local child addr hostname
+  while read -r child; do
+    while read -r addr; do
+      case $addr in
+        127.*:*|'[::1]:'*) ;;
+        '0.0.0.0:'*|'*:'*) addr=127.0.0.1:${addr##*:} ;;
+        '[::]:'*) addr="[::1]:${addr##*:}" ;;
+        *) continue ;;
+      esac
+      if hostname=$(curl -q -gfs --noproxy '*' --max-time 2 "http://$addr/quicktunnel" |
+        jq -er '.hostname | strings' 2>/dev/null); then
+        [[ -n $hostname ]] || return 1
+        return 0
+      fi
+    done < <(ss -Htlnp | awk -v pid="$child" 'index($0, "pid=" pid ",") { print $4 }')
+  done < <(pgrep -u "$(id -u)" -P "$1")
+  return 2
+}
+
 cleanup_tunnels() {
-  local bin=$HOME/.local/bin/opentunnel routes name target ports=() pids status=0
+  local pid origin args=() tunnels=() origins=() status=0
+  while read -r pid; do
+    mapfile -d '' -t args 2>/dev/null <"/proc/$pid/cmdline" || continue
+    origin=$(quick_tunnel_origin "${args[@]}") || continue
+    if is_quick_tunnel "$pid"; then
+      tunnels+=("$pid")
+      origins+=("$origin")
+    elif [[ $? == 2 ]]; then
+      echo "Could not verify tunnel mode for cf PID $pid. Leaving it running." >&2
+      status=1
+    fi
+  done < <(pgrep -u "$(id -u)" -f 'tunnels .*quick-start ')
+  ((${#origins[@]} > 0)) || return "$status"
+  cleanup_stop "${tunnels[@]}"
+  cleanup_dev_servers "${origins[@]}" || status=1
+  return "$status"
+}
+
+# Earlier releases installed OpenTunnel. Keep closing those routes on upgrade.
+cleanup_opentunnel() {
+  local bin=$HOME/.local/bin/opentunnel routes name target origins=() status=0
   [[ -x $bin ]] || return 0
   routes=$("$bin" route list) || return 1
   while read -r name target; do
     "$bin" route remove "$name" || status=1
     if [[ $target =~ ^(127\.0\.0\.1|localhost|\[::1\]):([0-9]+)$ ]]; then
-      ports+=("${BASH_REMATCH[2]}")
+      origins+=("$target")
     fi
   done < <(awk '$2 == "→" { sub(/\..*/, "", $1); print $1, $3 }' <<<"$routes")
-  ((${#ports[@]} > 0)) || return "$status"
-  for _ in 1 2 3; do
-    mapfile -t pids < <(cleanup_listener_pids "${ports[@]}")
-    ((${#pids[@]} > 0)) || return "$status"
-    ps -o pid=,comm= -p "${pids[*]}" | sed 's/^ */Stopping /'
-    cleanup_stop "${pids[@]}"
-  done
-  mapfile -t pids < <(cleanup_listener_pids "${ports[@]}")
-  ((${#pids[@]} == 0)) || status=1
+  ((${#origins[@]} == 0)) || cleanup_dev_servers "${origins[@]}" || status=1
   return "$status"
 }
 
-# cleanup_listener_pids PORT...: prints the IDs of your processes listening on
-# the TCP PORTs, except ones systemd runs as a service, like T3 Code's, and
-# T3 Code's own tools, in ~/.t3.
-cleanup_listener_pids() {
-  local port filter='' pid cgroup exe
-  for port; do
-    filter+="${filter:+ or }sport = :$port"
+# Give dev servers that restart their listeners three tries to stop.
+cleanup_dev_servers() {
+  local pids
+  for _ in 1 2 3; do
+    mapfile -t pids < <(cleanup_listener_pids "$@")
+    ((${#pids[@]} > 0)) || return 0
+    ps -o pid=,comm= -p "${pids[*]}" | sed 's/^ */Stopping /'
+    cleanup_stop "${pids[@]}"
   done
-  for pid in $(ss -Htlnp "( $filter )" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -un); do
+  mapfile -t pids < <(cleanup_listener_pids "$@")
+  ((${#pids[@]} == 0))
+}
+
+# Match the origin address as well as the port. localhost may use either
+# loopback family, while an explicit IP targets just that address.
+cleanup_sockets() {
+  # ss prints 0.0.0.0 for IPv4, [::] for IPv6-only and * for dual stack.
+  local origin port addresses=()
+  for origin; do
+    port=${origin##*:}
+    addresses+=("*:$port")
+    if [[ $origin == localhost:* ]]; then
+      addresses+=("127.0.0.1:$port" "[::1]:$port" "0.0.0.0:$port" "[::]:$port")
+    elif [[ $origin == "[::1]:"* ]]; then
+      addresses+=("$origin" "[::]:$port")
+    else
+      addresses+=("$origin" "0.0.0.0:$port")
+    fi
+  done
+  ss -Htlnp | awk -v addresses="${addresses[*]}" '
+    BEGIN { n = split(addresses, a); for (i = 1; i <= n; i++) wanted[a[i]] = 1 }
+    # Linux displays IPv4 listeners on AF_INET6 sockets as [::ffff:a.b.c.d].
+    {
+      addr = $4
+      if (sub(/^\[::ffff:/, "", addr)) sub(/\]/, "", addr)
+      if (addr in wanted) print
+    }
+  '
+}
+
+# Skip services like T3 Code's, and T3 Code's own tools in ~/.t3.
+cleanup_listener_pids() {
+  local pid cgroup exe
+  for pid in $(cleanup_sockets "$@" | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -un); do
     cgroup=$(cut -d: -f3- "/proc/$pid/cgroup" 2>/dev/null) || continue
     exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || continue
     [[ $cgroup == *.service || $exe == "$HOME/.t3/"* ]] || echo "$pid"

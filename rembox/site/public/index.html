@@ -110,8 +110,7 @@
           <div class="t-check" data-step="120"><span class="t-green">✓</span> Installed OpenCode 1.4.2 and logged in</div>
           <div class="t-check" data-step="120"><span class="t-green">✓</span> Installed Pi 0.12.0</div>
           <div class="t-check" data-step="120"><span class="t-green">✓</span> Playwright 1.66.0, with Chromium</div>
-          <div class="t-check" data-step="120"><span class="t-green">✓</span> cf 1.0.0, Cloudflare’s CLI</div>
-          <div class="t-check" data-step="120"><span class="t-green">✓</span> opentunnel 0.6.2, for dev server links</div>
+          <div class="t-check" data-step="120"><span class="t-green">✓</span> cf 1.1.0 logged in to Cloudflare</div>
           <div class="t-check" data-step="120"><span class="t-green">✓</span> Coding agents follow ~/.config/rembox/AGENTS.md</div>
           <div class="t-check" data-step="120"><span class="t-green">✓</span> T3 Code 0.8.0, connected with T3 Connect as alex@example.com, with push notifications</div>
           <div class="t-check" data-step="120"><span class="t-green">✓</span> Cleans up daily at 4 AM (America/New_York)</div>
@@ -193,7 +192,7 @@
                 installs <a href="https://playwright.dev/" target="_blank">Playwright</a> with Chromium, so agents can do browser testing
               </li>
               <li>
-                installs <a href="https://opentunnel.xyz/" target="_blank">opentunnel</a>, so agents can share dev server links on your phone
+                sets up <a href="https://developers.cloudflare.com/cf/" target="_blank">Cloudflare</a> so agents can configure domains and serve websites and apps
               </li>
               <li>
                 installs <a href="https://t3.codes/" target="_blank">T3 Code</a> and enables <a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md" target="_blank">T3 Connect</a> to let you code from your phone
@@ -326,10 +325,9 @@
               <li><a href="https://man-db.nongnu.org/" target="_blank">man</a> shows manual pages.</li>
               <li><a href="https://packages.debian.org/stable/dnsutils" target="_blank">dnsutils</a> is dig and nslookup.</li>
               <li><a href="https://www.postgresql.org/" target="_blank">PostgreSQL</a> is a local-only database server; your user is a psql superuser.</li>
-              <li><a href="https://caddyserver.com/" target="_blank">Caddy</a> is a web server with automatic HTTPS, from Caddy’s apt repo.</li>
               <li><a href="https://ffmpeg.org/" target="_blank">ffmpeg</a> converts and edits audio and video.</li>
               <li><a href="https://podman.io/" target="_blank">Podman</a> builds and runs containers without root or a background daemon.</li>
-              <li><a href="https://developers.cloudflare.com/cf/" target="_blank">cf</a> manages Cloudflare domains, DNS, Workers and R2.</li>
+              <li><a href="https://developers.cloudflare.com/cf/" target="_blank">cf</a> configures domains and serves websites and apps through Cloudflare.</li>
               <li><a href="https://fukuchi.org/works/qrencode/" target="_blank">qrencode</a> draws the QR code for T3 Code’s phone app.</li>
             </ul>
             <p>Shell</p>
@@ -373,7 +371,6 @@
                 <a href="https://t3.codes/" target="_blank">T3 Code</a> runs in the background; your phone reaches it via
                 <a href="https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md" target="_blank">T3 Connect</a>.
               </li>
-              <li><a href="https://opentunnel.xyz/" target="_blank">opentunnel</a> gives a dev server a public link, so you can test it on your phone.</li>
             </ul>
           </div>
         </details>
@@ -396,7 +393,7 @@
         <details>
           <summary>How does rembox manage CPU, RAM, and disk space on the server?</summary>
           <div>
-            Every day at 4 AM, your time, rembox closes opentunnel links and stops the dev servers behind them,
+            Every day at 4 AM, your time, rembox closes Quick Tunnels and stops the dev servers behind them,
             test browsers, and containers. T3 Code deletes worktrees that are merged or idle for 2 days, unless they have
             uncommitted changes. apt clears its downloads and unused packages, and logs stay under 500 MB.
           </div>
@@ -419,10 +416,18 @@
         <details>
           <summary>How do I open a dev server running on the machine?</summary>
           <div>
-            Ask the agent for an <a href="https://opentunnel.xyz/" target="_blank">opentunnel</a> link:
-            <code>opentunnel route add 3000</code> prints a public https link to port 3000 that you can open on your phone.
+            Ask your agent to run <code>cf tunnels quick-start http://127.0.0.1:3000</code>.
+            Anyone with the link can open it until the tunnel stops.
             From your laptop, you can also run <code>rembox tunnel &lt;MACHINE&gt; 3000</code>, so
             <code>localhost:3000</code> on your laptop reaches port 3000 on the server.
+          </div>
+        </details>
+        <details>
+          <summary>How do I host a production website or app?</summary>
+          <div>
+            Ask your agent to serve it on your domain. The agent runs your site or app as a systemd service
+            and connects it to Cloudflare through a named tunnel. You get HTTPS without opening any ports.
+            Both services survive restarts and the daily cleanup.
           </div>
         </details>
         <details>
