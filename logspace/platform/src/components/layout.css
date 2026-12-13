@@ -42,8 +42,11 @@
 
   .nav-link {
     margin-inline: 0.5rem;
+    color: var(--muted-foreground);
 
-    &:hover {
+    &:hover,
+    &:focus-visible {
+      color: var(--foreground);
       text-decoration: underline;
     }
   }
