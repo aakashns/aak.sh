@@ -92,6 +92,8 @@ await Effect.runPromise(
         heroHeading: "Hi, I’m Mira.",
         heroSubheading:
           "I draw, take the long way home, and collect little moments. This is where I keep them.",
+        aboutEnabled: "",
+        aboutText: "",
         bannerImageAlt:
           "An illustration of layered hills at dawn in soft pinks and purples.",
       },
