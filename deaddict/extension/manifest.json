@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Deaddict",
+  "version": "0.1.0",
+  "description": "Choose which parts of YouTube to hide, from the home feed to end screens.",
+  "permissions": ["storage"],
+  "icons": {"128": "icon.png"},
+  "action": {"default_popup": "popup.html"},
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/*"],
+    "js": ["youtube.js", "content.js"],
+    "run_at": "document_start"
+  }]
+}
