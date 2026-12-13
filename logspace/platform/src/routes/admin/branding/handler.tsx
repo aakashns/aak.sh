@@ -1,53 +1,107 @@
 // The site's branding, at /admin/branding: its title, URL, introduction, and images.
-import { Effect } from 'effect'
-import { HttpRouter } from 'effect/http'
+import { Effect, Struct } from 'effect'
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
 
+import type { Html } from '#jsx/jsx-runtime'
+import { LogoutButton } from '../../../components/controls.tsx'
+import { Navbar } from '../../../components/document.tsx'
 import { SiteConfigCommands } from '../../../data/site/commands.ts'
 import { SiteConfigQueries } from '../../../data/site/queries.ts'
 import {
+  BRANDING_SECTIONS,
+  type BrandingSection,
   isSiteConfigured,
   SITE_IMAGE_KINDS,
   type SiteConfigIssue,
   type SiteImageKind,
   type SiteText,
 } from '../../../data/site/site.ts'
-import { readForm } from '../../../lib/http/forms.ts'
+import { readForm, UPLOAD_TOO_LARGE_MESSAGE } from '../../../lib/http/forms.ts'
 import { requestUrl } from '../../../lib/http/pages.ts'
-import { redirect } from '../../../lib/http/responses.ts'
+import { redirect, textResponse } from '../../../lib/http/responses.ts'
 import { AdminAuth } from '../../../lib/http/admin-session.ts'
 import { urls } from '../../../lib/urls.ts'
 import { adminOnly, adminPage } from '../admin.tsx'
-import { BRANDING_PAGE_STYLES, BrandingPage } from './page.tsx'
+import {
+  BRANDING_PAGE_STYLES,
+  BrandingFeedback,
+  BrandingForm,
+  BrandingIntro,
+  BrandingPage,
+} from './page.tsx'
 
-const brandingPage = (props: {
-  values: SiteText
-  issues?: readonly SiteConfigIssue[] | undefined
-  saved?: boolean | undefined
+function isSection(value: string | undefined): value is BrandingSection {
+  return value !== undefined && Object.hasOwn(BRANDING_SECTIONS, value)
+}
+
+// Replace just the submitted form (or its feedback), preserving drafts in the others.
+function patch(html: Html) {
+  return HttpServerResponse.text(html.value, {
+    contentType: 'text/html; charset=utf-8',
+    headers: { 'Datastar-Mode': 'replace' },
+  })
+}
+
+const brandingPage = (options: {
+  section?: BrandingSection | undefined
+  submitted?: SiteText
+  issues?: readonly SiteConfigIssue[]
+  saved?: BrandingSection | undefined
+  partial?: boolean
 }) =>
   Effect.gen(function* () {
-    let saved = yield* (yield* SiteConfigQueries).saved
+    let { section, submitted, issues, saved, partial } = options
+    if (partial && section && issues)
+      return patch(<BrandingFeedback section={section} issues={issues} />)
+    let config = yield* (yield* SiteConfigQueries).saved
+    let values: SiteText = {
+      siteTitle: config.siteTitle ?? '',
+      // Most likely where the site is being set up. Behind the proxy (TRUST_PROXY), the
+      // request's origin is the public one.
+      siteUrl: config.siteUrl ?? (yield* requestUrl).origin,
+      siteDescription: config.siteDescription ?? '',
+      heroHeading: config.heroHeading,
+      heroSubheading: config.heroSubheading,
+      aboutEnabled: config.aboutEnabled,
+      aboutText: config.aboutText,
+      bannerImageAlt: config.bannerImageAlt,
+    }
+    if (submitted)
+      Object.assign(
+        values,
+        section ? Struct.pick(submitted, BRANDING_SECTIONS[section].text) : submitted,
+      )
+    let configured = isSiteConfigured(config)
+    if (partial && section) {
+      return patch(
+        <>
+          <BrandingForm section={section} values={values} images={config} saved={saved} />
+          {section === 'site' ? <BrandingIntro unconfigured={!configured} /> : null}
+          {isSiteConfigured(config) && section !== 'home-page' ? (
+            <Navbar site={config} admin navActions={<LogoutButton />} />
+          ) : null}
+        </>,
+      )
+    }
     return yield* adminPage(
       'Branding',
-      <BrandingPage {...props} images={saved} unconfigured={!isSiteConfigured(saved)} />,
-      { styles: BRANDING_PAGE_STYLES, status: props.issues ? 400 : 200 },
+      <BrandingPage
+        values={values}
+        images={config}
+        saved={saved}
+        issues={issues}
+        unconfigured={!configured}
+      />,
+      { styles: BRANDING_PAGE_STYLES, status: issues ? 400 : 200 },
     )
   })
 
 const showBranding = adminOnly((session) =>
   Effect.gen(function* () {
     let auth = yield* AdminAuth
-    let saved = yield* (yield* SiteConfigQueries).saved
-    let values: SiteText = {
-      siteTitle: saved.siteTitle ?? '',
-      // Most likely where the site is being set up. Behind the proxy (TRUST_PROXY), the
-      // request's origin is the public one.
-      siteUrl: saved.siteUrl ?? (yield* requestUrl).origin,
-      siteDescription: saved.siteDescription ?? '',
-      heroHeading: saved.heroHeading,
-      heroSubheading: saved.heroSubheading,
-      bannerImageAlt: saved.bannerImageAlt,
-    }
-    let response = yield* brandingPage({ values, saved: session.flash === 'configSaved' })
+    let response = yield* brandingPage({
+      saved: isSection(session.flash) ? session.flash : undefined,
+    })
     // The note that the settings were saved is shown once.
     let { flash, ...read } = session
     return flash ? auth.saveSession(response, read) : response
@@ -56,7 +110,22 @@ const showBranding = adminOnly((session) =>
 
 const saveBranding = adminOnly((session) =>
   Effect.gen(function* () {
-    let form = yield* readForm()
+    // Setup scripts still submit all settings in one request without a section.
+    let section = (yield* requestUrl).searchParams.get('section') ?? undefined
+    if (section !== undefined && !isSection(section)) return textResponse('Unknown section', 400)
+    let partial =
+      !!section &&
+      (yield* HttpServerRequest.HttpServerRequest).headers['datastar-request'] === 'true'
+    let submission = yield* Effect.result(readForm())
+    if (submission._tag === 'Failure') {
+      if (partial && section && submission.failure._tag === 'UploadTooLarge') {
+        return patch(
+          <BrandingFeedback section={section} issues={[{ message: UPLOAD_TOO_LARGE_MESSAGE }]} />,
+        )
+      }
+      return yield* submission.failure
+    }
+    let form = submission.success
     let values = readConfigForm(form)
     let uploads: Partial<Record<SiteImageKind, File>> = {}
     let removals: SiteImageKind[] = []
@@ -66,26 +135,29 @@ const saveBranding = adminOnly((session) =>
       if (typeof upload !== 'string' && upload !== null && upload.size > 0) uploads[kind] = upload
       else if (form.get(`${kind}Remove`) !== null) removals.push(kind)
     }
-    return yield* (yield* SiteConfigCommands).update(values, uploads, removals).pipe(
-      Effect.flatMap(() =>
-        Effect.map(AdminAuth, (auth) =>
-          auth.saveSession(redirect(urls.admin.branding(), 303), {
-            ...session,
-            flash: 'configSaved',
-          }),
-        ),
-      ),
-      Effect.catchTag('SiteConfigRejected', (rejected) =>
-        brandingPage({ values, issues: rejected.issues }),
-      ),
+    let result = yield* Effect.result(
+      (yield* SiteConfigCommands).update(values, uploads, removals, section),
     )
+    if (result._tag === 'Failure') {
+      return yield* brandingPage({
+        section,
+        partial,
+        submitted: values,
+        issues: result.failure.issues,
+      })
+    }
+    if (partial) return yield* brandingPage({ section, saved: section, partial })
+    let location = urls.admin.branding() + (section ? '#' + section : '')
+    return (yield* AdminAuth).saveSession(redirect(location, 303), {
+      ...session,
+      flash: section ?? 'site',
+    })
   }),
 )
 
-// The submitted settings, trimmed, with line breaks (which browsers send as \r\n from a
-// textarea) turned into spaces, since every setting is shown on one line. The site URL loses a
-// trailing slash.
+// Only the About page keeps line breaks.
 function readConfigForm(form: FormData): SiteText {
+  let about = form.get('aboutText')
   let text = (name: keyof SiteText) => {
     let value = form.get(name)
     return typeof value === 'string' ? value.replace(/\s*[\r\n]+\s*/g, ' ').trim() : ''
@@ -96,6 +168,8 @@ function readConfigForm(form: FormData): SiteText {
     siteDescription: text('siteDescription'),
     heroHeading: text('heroHeading'),
     heroSubheading: text('heroSubheading'),
+    aboutEnabled: form.get('aboutEnabled') === 'on' ? 'on' : '',
+    aboutText: typeof about === 'string' ? about.trim().replaceAll('\r\n', '\n') : '',
     bannerImageAlt: text('bannerImageAlt'),
   }
 }

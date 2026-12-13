@@ -9,6 +9,12 @@
     padding-block: 2rem;
   }
 
+  .back-home {
+    align-self: flex-start;
+    margin-inline-start: -0.625rem;
+    color: var(--muted-foreground);
+  }
+
   .text-link {
     color: var(--link);
 

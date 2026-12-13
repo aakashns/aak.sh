@@ -4,6 +4,7 @@
 
 export const urls = {
   home: () => '/',
+  about: () => '/about',
   // The pages of the feed after the home page's, which start at a post's cursor (see
   // ../data/posts/post.ts).
   posts: (from: string) => `/?from=${encodeURIComponent(from)}`,

@@ -100,7 +100,7 @@ describe('/admin/branding', () => {
     // The next page says it was saved, once.
     let flashed = defined(app.sessionCookie(response), 'a session cookie')
     let saved = await app.fetch('/admin/branding', { headers: { Cookie: flashed } })
-    expect(await saved.text()).toMatch(/role="status"><div data-slot="alert-title">Saved\./)
+    expect(await saved.text()).toMatch(/role="status"[^>]*>Saved\./)
     let afterwards = await app.fetch('/admin/branding', {
       headers: { Cookie: defined(app.sessionCookie(saved), 'a session cookie') },
     })
@@ -142,6 +142,30 @@ describe('/admin/branding', () => {
       expect(html).toMatch(/value="Typed heading"/)
     }
     expect(await savedConfig()).toEqual(TEST_SITE_CONFIG)
+  })
+
+  it('limits a section save to its own text and images, even when extra fields are posted', async () => {
+    await save(imageForm({ logo: await png(120, 40) }))
+    let previous = await savedConfig()
+    let response = await app.adminFetch('/admin/branding?section=about-page', {
+      method: 'POST',
+      body: new URLSearchParams({
+        siteTitle: '',
+        logoRemove: 'on',
+        heroHeading: 'Unrelated',
+        aboutEnabled: 'on',
+        aboutText: 'Hello',
+      }),
+    })
+    expect(response.status).toBe(303)
+    expect(response.headers.get('Location')).toBe('/admin/branding#about-page')
+    expect(await savedConfig()).toEqual({ ...previous, aboutEnabled: 'on', aboutText: 'Hello' })
+    let unknown = await app.adminFetch('/admin/branding?section=unknown', {
+      method: 'POST',
+      body: configForm(),
+    })
+    expect(unknown.status).toBe(400)
+    expect((await savedConfig()).aboutText).toBe('Hello')
   })
 
   it('rejects config forms posted from other sites', async () => {
@@ -514,4 +538,20 @@ describe('behind a reverse proxy', () => {
       (await proxied.logIn(undefined, { ...headers, Origin: 'http://localhost' })).status,
     ).toBe(403)
   })
+})
+
+it('publishes About only while enabled and keeps the draft', async () => {
+  expect((await app.fetch('/about')).status).toBe(404)
+  let aboutText = 'Hello\r\n<reader>'
+  await save(configForm({ aboutEnabled: 'on', aboutText }))
+  let html = await (await app.fetch('/about')).text()
+  expect(html).toContain('Hello<br>&lt;reader&gt;')
+  expect(html).toContain('← Back to Home')
+  expect(await (await app.fetch('/posts/t83tytis1i')).text()).toContain('← Back to Home')
+  expect(await (await app.fetch('/')).text()).toContain('href="/about"')
+  expect(await (await app.fetch('/sitemap.xml')).text()).toContain('https://example.com/about')
+  await save(configForm({ aboutText }))
+  expect((await app.fetch('/about')).status).toBe(404)
+  expect(await (await app.fetch('/')).text()).not.toContain('href="/about"')
+  expect((await savedConfig()).aboutText).toBe('Hello\n<reader>')
 })
