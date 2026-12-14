@@ -8,10 +8,11 @@ on:
     paths: [deaddict/**, .github/workflows/deaddict-release.yml]
   workflow_dispatch:
     inputs:
-      submit:
-        description: Submit this release to the Chrome Web Store
-        type: boolean
-        default: false
+      store:
+        description: Chrome Web Store action on main
+        type: choice
+        options: [skip, status, submit]
+        default: skip
 
 permissions:
   contents: read
@@ -28,6 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: deaddict/package.sh "$RUNNER_TEMP/deaddict.zip"
+      - run: deaddict/test-submit.sh "$RUNNER_TEMP/deaddict.zip"
       - id: version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,7 +37,7 @@ jobs:
           tag="deaddict-v$(jq -r .version deaddict/extension/manifest.json)"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && gh release view "$tag" >/dev/null 2>&1; then
-            echo "::error::Bump the Deaddict manifest version and website download link"
+            echo "::error::Bump the Deaddict manifest version"
             exit 1
           fi
 
@@ -52,8 +54,10 @@ jobs:
         with:
           fetch-depth: 0
       - id: publish
+        if: inputs.store != 'status'
         env:
           GH_TOKEN: ${{ github.token }}
+          DEADDICT_AUTO_SUBMIT: ${{ vars.DEADDICT_AUTO_SUBMIT }}
           TAG: ${{ needs.check.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
@@ -61,22 +65,42 @@ jobs:
           "$GITHUB_WORKSPACE/deaddict/package.sh" deaddict.zip
           sha256sum deaddict.zip > SHA256SUMS
           notes=$(bash "$GITHUB_WORKSPACE/.github/release-notes.sh" deaddict)
-          notes+=$'\n\nSee [installation instructions](https://deaddict.aak.sh/#install).'
+          notes+=$'\n\n[Add Deaddict to Chrome](https://chromewebstore.google.com/detail/deaddict/pebkiaddpejebocpdmbajdadpmegoohp).'
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --latest=false --title "Deaddict ${TAG#deaddict-v}" \
             --notes "$notes" deaddict.zip SHA256SUMS
+          if [[ "$GITHUB_EVENT_NAME" == push && "$DEADDICT_AUTO_SUBMIT" != true ]]; then
+            echo "Chrome Web Store auto-submit is off. Run Deaddict release on main with submit to send this version for review." >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "created=true" >> "$GITHUB_OUTPUT"
 
   store:
     needs: [check, release]
-    if: inputs.submit || (github.event_name == 'push' && needs.release.outputs.created == 'true' && vars.DEADDICT_AUTO_SUBMIT == 'true')
+    if: >-
+      inputs.store == 'status' || inputs.store == 'submit' ||
+      (github.event_name == 'push' && needs.release.outputs.created == 'true' && vars.DEADDICT_AUTO_SUBMIT == 'true')
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v7
+      - name: Check Chrome Web Store configuration
+        env:
+          DEADDICT_WIF_PROVIDER: ${{ vars.DEADDICT_WIF_PROVIDER }}
+          DEADDICT_SERVICE_ACCOUNT: ${{ vars.DEADDICT_SERVICE_ACCOUNT }}
+          DEADDICT_PUBLISHER_ID: ${{ vars.DEADDICT_PUBLISHER_ID }}
+        run: |
+          missing=0
+          for key in DEADDICT_WIF_PROVIDER DEADDICT_SERVICE_ACCOUNT DEADDICT_PUBLISHER_ID; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Set repository variable $key (see deaddict/README.md)"
+              missing=1
+            fi
+          done
+          exit "$missing"
       - name: Verify release package
+        if: inputs.store != 'status'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
@@ -92,8 +116,16 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/chromewebstore
           create_credentials_file: false
-      - run: deaddict/submit.sh deaddict.zip
+      - name: Check status or submit for review
+        shell: bash
+        run: |
+          if [[ "$ACTION" == status ]]; then
+            deaddict/submit.sh --status
+          else
+            deaddict/submit.sh deaddict.zip
+          fi | tee -a "$GITHUB_STEP_SUMMARY"
         env:
+          ACTION: ${{ inputs.store }}
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           PUBLISHER_ID: ${{ vars.DEADDICT_PUBLISHER_ID }}
-          ITEM_ID: ${{ vars.DEADDICT_ITEM_ID }}
+          ITEM_ID: pebkiaddpejebocpdmbajdadpmegoohp

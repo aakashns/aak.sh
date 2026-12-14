@@ -1,6 +1,6 @@
 :root { color-scheme: dark; background: black; font: 16px/1.55 Arial, sans-serif; }
 body { margin: auto; width: min(1100px, 88%); }
-header, footer, .brand, .actions, .button { display: flex; align-items: center; }
+header, footer, .brand, .button { display: flex; align-items: center; }
 header, footer { padding: 28px 0; justify-content: space-between; font-size: 15px; }
 .brand { gap: 12px; font-size: 23px; letter-spacing: -1px; font-weight: bold; }
 a { color: white; text-decoration: none; }
@@ -11,12 +11,10 @@ h1, h2 { margin: 0; line-height: 1; letter-spacing: -.065em; }
 h1 { font-size: clamp(54px, 7.5vw, 94px); }
 h2 { font-size: 36px; }
 .hero p { max-width: 460px; font-size: 21px; margin: 28px 0 36px; }
-p, ol { color: #bbb; margin: 0; }
-p + p, li + li { margin-top: 16px; }
-ol { padding-left: 20px; }
-strong, code { color: white; }
-.actions { gap: 26px; }
-.button { gap: 18px; padding: 13px 22px; background: white; color: black; font-weight: bold; border-radius: 10px; }
+p { color: #bbb; margin: 0; }
+p + p { margin-top: 16px; }
+strong { color: white; }
+.button { width: fit-content; gap: 18px; padding: 13px 22px; background: white; color: black; font-weight: bold; border-radius: 10px; }
 .button span { font-size: 22px; line-height: 1; }
 .button:hover { background: #ddd; text-decoration: none; }
 small { display: block; color: #999; margin-top: 16px; }
@@ -28,7 +26,6 @@ figure img { width: min(88%, 360px); height: auto; border: 1px solid #444; borde
   .hero { gap: 56px; }
   .hero p { font-size: 18px; margin: 22px 0 26px; }
   h1 { font-size: 13.8vw; }
-  .actions { gap: 16px; font-size: 15px; flex-wrap: wrap; }
   .button { padding: 12px 16px; gap: 10px; }
   figure::before { inset: -5% -6%; }
   figure img { width: min(100%, 360px); }

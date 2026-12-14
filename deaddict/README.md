@@ -1,10 +1,12 @@
 # Deaddict
 
-A free Chrome extension for trimming distractions one feature at a time. YouTube is the first tab.
+Hide YouTube Shorts, recommendations and the home feed. Choose what stays visible with nine switches.
 
-## Load locally in Chrome
+[Add to Chrome](https://chromewebstore.google.com/detail/deaddict/pebkiaddpejebocpdmbajdadpmegoohp) · [Website](https://deaddict.aak.sh/)
 
-1. Extract the ZIP to a folder you can keep, or clone this repository.
+## Local development in Chrome
+
+1. Clone this repository or download and extract `deaddict.zip` from a [Deaddict release](https://github.com/aakashns/aak.sh/releases?q=deaddict).
 2. Open `chrome://extensions` and enable **Developer mode** in the top right.
 3. Click **Load unpacked** and select the folder containing `manifest.json`. For the ZIP, choose the extracted folder. For the repository, choose `deaddict/extension`.
 4. Pin Deaddict from Chrome’s Extensions menu. Deaddict attaches to open YouTube tabs automatically.
@@ -26,14 +28,27 @@ Settings stay in Chrome’s local extension storage. No account, analytics, exte
 
 Serve only `site/public` at [deaddict.aak.sh](https://deaddict.aak.sh/) using [the Caddy block](site/Caddyfile). The privacy policy is at [/privacy/](https://deaddict.aak.sh/privacy/).
 
-Bump the version in `extension/manifest.json` and the download URL in `site/public/index.html` together. Run `deaddict/package.sh /tmp/deaddict.zip` from the repository root with Bash, Node, jq, zip and unzip installed. The [release workflow](../.github/workflows/deaddict-release.yml) checks the package on PRs. Merging to main publishes the ZIP and SHA-256 checksum under `deaddict-v<version>` on GitHub.
+Bump the version in `extension/manifest.json`. Run `deaddict/package.sh /tmp/deaddict.zip` from the repository root with Bash, Node, jq, zip and unzip installed. The [release workflow](../.github/workflows/deaddict-release.yml) checks the package on PRs. Merging to main publishes the ZIP and SHA-256 checksum under `deaddict-v<version>` on GitHub.
 
 ### Chrome Web Store
 
-1. Upload the first GitHub release ZIP in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole). Complete the listing, privacy disclosures and distribution settings, then submit the first release manually. The [API](https://developer.chrome.com/docs/webstore/using-api) only updates existing items.
-2. Enable the Chrome Web Store API and [link a dedicated service account](https://developer.chrome.com/docs/webstore/service-accounts) to the publisher. This grants access to the publisher’s other items too.
-3. Configure [Workload Identity Federation](https://github.com/google-github-actions/auth#workload-identity-federation-through-a-service-account) for GitHub Actions. Restrict trust to this repository, the release workflow and refs/heads/main. Allow that identity to impersonate the linked service account with roles/iam.workloadIdentityUser. No JSON key is needed.
-4. Set GitHub repository variables `DEADDICT_WIF_PROVIDER` (full provider resource name), `DEADDICT_SERVICE_ACCOUNT` (email), `DEADDICT_PUBLISHER_ID` and `DEADDICT_ITEM_ID` (from the dashboard).
-5. For the next version, run **Deaddict release** on main with **Submit this release** checked. To submit every new release automatically, set `DEADDICT_AUTO_SUBMIT` to `true`. Leave it unset for manual submissions.
+Use the [listing copy and artwork](store/) for dashboard edits. The workflow targets the existing Deaddict item.
 
-The workflow uploads the verified GitHub release ZIP and requests publication after Google approval. Check review status in the dashboard. If upload or submission fails, inspect the dashboard before retrying. The GitHub release remains available independently.
+#### One-time setup
+
+1. Enable the Chrome Web Store API and IAM Service Account Credentials API in Google Cloud. In the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), open **Account**, copy the publisher ID and [link a dedicated service account](https://developer.chrome.com/docs/webstore/service-accounts). It can manage all items under this publisher.
+2. Configure [Workload Identity Federation through a service account](https://github.com/google-github-actions/auth#workload-identity-federation-through-a-service-account) with GitHub’s OIDC issuer. Grant the federated identity `roles/iam.workloadIdentityUser` on that service account. No JSON key is needed. Restrict the provider to this repository, branch and workflow with the following attribute condition.
+
+   ```cel
+   assertion.repository_id == '1465130591' &&
+   assertion.ref == 'refs/heads/main' &&
+   assertion.workflow_ref == 'aakashns/aak.sh/.github/workflows/deaddict-release.yml@refs/heads/main'
+   ```
+
+3. Set [Actions repository variables](https://github.com/aakashns/aak.sh/settings/variables/actions) for `DEADDICT_WIF_PROVIDER` (full provider resource name starting with `projects/`), `DEADDICT_SERVICE_ACCOUNT` (email) and `DEADDICT_PUBLISHER_ID` (from Account).
+4. Run [Deaddict release](https://github.com/aakashns/aak.sh/actions/workflows/deaddict-release.yml) on main with **status**. Check the published and submitted versions in the run summary. This does not create a release or upload a ZIP.
+5. Run it with **submit** to verify the GitHub ZIP checksum and manifest, upload the package and request publication after Google review. After a successful submission, set `DEADDICT_AUTO_SUBMIT=true` to submit each new release on push to main. Leave it unset for manual submission.
+
+#### Recovery
+
+Run **status** to check progress. If another version is under review, wait until it clears and run **submit** on main for the latest version. A version already public or under review is skipped. Resolve warnings or staged releases in the dashboard. A failed submission leaves the GitHub release intact. **skip** only runs the GitHub release steps.
