@@ -179,6 +179,17 @@ describe('a post’s page and files', () => {
       new Uint8Array(await again.arrayBuffer()),
     )
 
+    expect(resized.headers.get('Vary')).toBe('Accept')
+    let headers = { Accept: 'image/png,image/*;q=0.8,*/*;q=0.5' }
+    let legacy = await app.fetch(url, { headers })
+    expect(legacy.headers.get('Vary')).toBe('Accept')
+    expect(legacy.headers.get('Content-Type')).toBe('image/jpeg')
+    expect((await new Bun.Image(await legacy.bytes()).metadata()).format).toBe('jpeg')
+    let explicit = await app.fetch(url + '&format=webp', { headers })
+    expect(explicit.headers.get('Content-Type')).toBe('image/webp')
+    let modern = await app.fetch(url, { headers: { Accept: 'image/webp,image/*' } })
+    expect(modern.headers.get('Content-Type')).toBe('image/webp')
+
     let original = await app.fetch(post.photos[0].src)
     expect(original.headers.get('Content-Type')).toBe('image/jpeg')
     expect(original.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable')

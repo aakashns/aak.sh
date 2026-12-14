@@ -9,7 +9,7 @@ import { getPostMeta, getPriorityImage } from '../../data/posts/presentation.ts'
 import { PostQueries } from '../../data/posts/queries.ts'
 import { configuredSite } from '../../data/site/queries.ts'
 import { pageContext, pageResponse, param, requestUrl } from '../../lib/http/pages.ts'
-import { fileResponse, IMMUTABLE, notFound } from '../../lib/http/responses.ts'
+import { fileResponse, IMMUTABLE, notFound, needsWebpFallback } from '../../lib/http/responses.ts'
 import { urls } from '../../lib/urls.ts'
 import { AboutPage, POST_PAGE_STYLES, PostNotFound, PostPage } from './page.tsx'
 
@@ -70,10 +70,13 @@ const postFile = Effect.gen(function* () {
   let media = yield* PostMedia
 
   if (version !== null && width !== null) {
-    let format = searchParams.get('format') ?? 'webp'
+    let explicit = searchParams.get('format')
+    let format = explicit ?? ((yield* needsWebpFallback) ? 'jpeg' : 'webp')
     if (format !== 'webp' && format !== 'jpeg' && format !== 'play') return notFound()
     let variant = yield* media.resized(id, name, Number(width), version, { format })
-    return variant ? yield* fileResponse(variant, IMMUTABLE) : notFound()
+    return variant
+      ? yield* fileResponse(variant, IMMUTABLE, explicit ? undefined : 'Accept')
+      : notFound()
   }
   let file = yield* media.original(id, name)
   if (!file) return notFound()

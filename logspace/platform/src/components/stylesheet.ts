@@ -5,8 +5,7 @@
 // The files joined, with comments and whitespace out. Not a CSS parser: it's only for these
 // stylesheets, which have no strings or URLs with spaces in them, and it keeps the space before a
 // colon, which in a selector like `.feed :is(img)` means a descendant. Bun's CSS minifier isn't
-// used, as it rewrites light-dark() (which every browser this site supports has) into a much
-// bigger fallback.
+// used, as it rewrites light-dark() into a much bigger fallback than legacy.css.
 export function stylesheet(...files: string[]): string {
   return files
     .join('\n')

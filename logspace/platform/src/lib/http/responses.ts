@@ -29,15 +29,36 @@ export const privately = (response: HttpServerResponse.HttpServerResponse) =>
     'X-Robots-Tag': 'noindex',
   })
 
+// Older Safari image requests list image/* but not image/webp. Keep the default for
+// non-browser clients that request everything, and explicit format URLs independent of Accept.
+export const needsWebpFallback = Effect.map(HttpServerRequest.HttpServerRequest, (request) => {
+  let accept = request.headers.accept?.toLowerCase() ?? ''
+  return (
+    accept.includes('image/') &&
+    !accept.split(',').some((item) => {
+      let [type, ...params] = item.trim().split(';')
+      return (
+        type?.trim() === 'image/webp' &&
+        !params.some((param) => /^q=0(?:\.0*)?$/.test(param.trim()))
+      )
+    })
+  )
+})
+
 // A stored file, as GET and HEAD get it: in full, or the byte range a video player asks for, or
 // a 304 when the browser's copy is current. With the fs backend the body is the file on disk,
 // which Bun sends without reading it into memory.
-export const fileResponse = Effect.fnUntraced(function* (file: StoredFile, cacheControl: string) {
+export const fileResponse = Effect.fnUntraced(function* (
+  file: StoredFile,
+  cacheControl: string,
+  vary?: 'Accept',
+) {
   let request = yield* HttpServerRequest.HttpServerRequest
   let etag = `W/"${file.size.toString(16)}-${Math.floor(file.lastModified).toString(16)}"`
   let lastModified = new Date(file.lastModified).toUTCString()
   let headers: Record<string, string> = {
     'Cache-Control': cacheControl,
+    ...(vary ? { Vary: vary } : {}),
     ETag: etag,
     'Last-Modified': lastModified,
     'Accept-Ranges': 'bytes',

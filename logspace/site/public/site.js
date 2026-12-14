@@ -1,7 +1,7 @@
 // The screenshots' light/dark switch: the section shows the images of the theme in
 // its data-theme.
 const screenshots = document.querySelector(".screenshots");
-const themeSwitch = screenshots?.querySelector(".theme-switch");
+const themeSwitch = screenshots && screenshots.querySelector(".theme-switch");
 if (screenshots && themeSwitch) {
   themeSwitch.hidden = false;
   const choices = themeSwitch.querySelectorAll("button");
@@ -32,8 +32,10 @@ if (button && command && status && navigator.clipboard) {
       const selection = window.getSelection();
       const range = document.createRange();
       range.selectNodeContents(command);
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+      if (selection) {
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
       status.textContent = "Select and copy the highlighted command.";
       button.textContent = "Select & copy";
     }

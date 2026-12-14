@@ -7,6 +7,7 @@ import { decode as decodeJpeg, encode } from 'jpeg-js'
 
 import type { SiteImage, SiteImageKind } from '../data/site/site.ts'
 import defaultIconPath from './default-icon.png' with { type: 'file' }
+import { MediaStorage, type StoredFile } from './media-storage.ts'
 import type { ImageInfo } from './image-widths.ts'
 
 // The same codecs everywhere: otherwise macOS would also read HEIC and AVIF, which Linux can't.
@@ -35,6 +36,23 @@ export interface ProcessedSiteImage {
   readonly image: SiteImage
   readonly files: readonly SiteFile[]
 }
+
+// Logos and link previews are stored only as WebP. Keep a converted copy beside the other
+// variants on first use, keyed by the source version. Logos need their transparent background.
+export const fallbackImage = Effect.fnUntraced(function* (
+  source: StoredFile,
+  key: string,
+  format: 'png' | 'jpeg',
+) {
+  let storage = yield* MediaStorage
+  let copy = yield* storage.get(key)
+  if (copy) return copy
+  let bytes = yield* Effect.promise(async () =>
+    new Bun.Image(await source.blob.arrayBuffer())[format]().bytes(),
+  )
+  yield* storage.put(key, bytes)
+  return yield* storage.get(key)
+})
 
 // The icon's files. The first two are at the root, where browsers and crawlers look for them
 // whatever the page links; the rest are at /site/<file>.

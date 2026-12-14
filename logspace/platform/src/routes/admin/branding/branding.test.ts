@@ -297,6 +297,13 @@ describe('the site’s images', () => {
     expect(html).toContain(
       `<link rel="preload" as="image" href="${banner}" imagesrcset="${srcset}" imagesizes="${sizes}" fetchpriority="high">`,
     )
+    let headers = { Accept: 'image/png,image/*;q=0.8,*/*;q=0.5' }
+    let legacyLogo = await app.fetch('/site/logo.webp', { headers })
+    expect(legacyLogo.headers.get('Vary')).toBe('Accept')
+    expect((await imageSize(legacyLogo)).format).toBe('png')
+    let legacyBanner = await app.fetch(`/site/banner.jpg?w=600&v=${v}`, { headers })
+    expect(legacyBanner.headers.get('Vary')).toBe('Accept')
+    expect((await imageSize(legacyBanner)).format).toBe('jpeg')
     let copy = await app.fetch(`/site/banner.jpg?w=600&v=${v}`)
     expect(copy.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable')
     expect(await imageSize(copy)).toEqual({ width: 600, height: 200, format: 'webp' })

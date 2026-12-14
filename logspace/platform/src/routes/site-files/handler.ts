@@ -5,8 +5,16 @@ import { HttpRouter } from 'effect/http'
 import { getSiteFile, resizedSiteFile, siteIconColor } from '../../data/site/files.ts'
 import { configuredSite, SiteConfigQueries } from '../../data/site/queries.ts'
 import { getIconHref } from '../../data/site/site-images.ts'
+import { fallbackImage } from '../../lib/images.ts'
+import { mediaKeys } from '../../lib/media-storage.ts'
 import { param, requestUrl } from '../../lib/http/pages.ts'
-import { fileResponse, IMMUTABLE, notFound, textFileResponse } from '../../lib/http/responses.ts'
+import {
+  fileResponse,
+  IMMUTABLE,
+  notFound,
+  needsWebpFallback,
+  textFileResponse,
+} from '../../lib/http/responses.ts'
 
 // Named after the site, for browsers that install it as an app, in its icon's color.
 const manifest = Effect.gen(function* () {
@@ -39,13 +47,28 @@ const siteFile = (name: string) =>
     let version = searchParams.get('v')
     let width = searchParams.get('w')
     if (version !== null && width !== null) {
-      let variant = yield* resizedSiteFile(name, Number(width), version, saved)
-      return variant ? yield* fileResponse(variant, IMMUTABLE) : notFound()
+      let variant = yield* resizedSiteFile(
+        name,
+        Number(width),
+        version,
+        saved,
+        yield* needsWebpFallback,
+      )
+      return variant ? yield* fileResponse(variant, IMMUTABLE, 'Accept') : notFound()
     }
     let found = yield* getSiteFile(name, saved)
     if (!found) return notFound()
     let current = version === found.version
-    return yield* fileResponse(found.file, current ? IMMUTABLE : 'public, max-age=3600')
+    let cache = current ? IMMUTABLE : 'public, max-age=3600'
+    if (found.file.type !== 'image/webp') return yield* fileResponse(found.file, cache)
+    let file = (yield* needsWebpFallback)
+      ? yield* fallbackImage(
+          found.file,
+          mediaKeys.siteVariants(name) + 'logo-' + found.version + '.png',
+          'png',
+        )
+      : found.file
+    return file ? yield* fileResponse(file, cache, 'Accept') : notFound()
   })
 
 export const SiteFileRoutes = HttpRouter.addAll([

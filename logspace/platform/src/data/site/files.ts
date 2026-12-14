@@ -41,10 +41,13 @@ export const resizedSiteFile = Effect.fn('resizedSiteFile')(function* (
   width: number,
   version: string,
   { bannerImage }: SiteImages,
+  original: boolean,
 ) {
   if (bannerImage?.file !== name || bannerImage.version !== version) return undefined
   if (!IMAGE_WIDTHS.includes(width)) return undefined
   let storage = yield* MediaStorage
+  // The original banner is already a bounded JPEG or PNG.
+  if (original) return yield* storage.get(mediaKeys.siteFile(name, bannerImage.generation))
   let images = yield* Images
   let key = `${mediaKeys.siteVariants(name)}${width}-${version}.webp`
   let existing = yield* storage.get(key)
