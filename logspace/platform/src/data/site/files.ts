@@ -41,22 +41,23 @@ export const resizedSiteFile = Effect.fn('resizedSiteFile')(function* (
   width: number,
   version: string,
   { bannerImage }: SiteImages,
-  original: boolean,
+  needsFallback: boolean,
 ) {
   if (bannerImage?.file !== name || bannerImage.version !== version) return undefined
   if (!IMAGE_WIDTHS.includes(width)) return undefined
   let storage = yield* MediaStorage
-  // The original banner is already a bounded JPEG or PNG.
-  if (original) return yield* storage.get(mediaKeys.siteFile(name, bannerImage.generation))
-  let images = yield* Images
-  let key = `${mediaKeys.siteVariants(name)}${width}-${version}.webp`
+  // Preserve transparency for PNG banners and keep each format in its own cache entry.
+  const format = needsFallback ? (name.endsWith('.png') ? 'png' : 'jpeg') : 'webp'
+  let extension = format === 'jpeg' ? 'jpg' : format
+  let key = `${mediaKeys.siteVariants(name)}${width}-${version}.${extension}`
   let existing = yield* storage.get(key)
   if (existing) return existing
   let file = yield* storage.get(mediaKeys.siteFile(name, bannerImage.generation))
   if (!file) return undefined
   let bytes = new Uint8Array(yield* Effect.promise(() => file.blob.arrayBuffer()))
+  let images = yield* Images
   // The app made the banner, so Bun can read it.
-  yield* storage.put(key, yield* Effect.orDie(images.resize(bytes, width)))
+  yield* storage.put(key, yield* Effect.orDie(images.resize(bytes, width, format)))
   return yield* storage.get(key)
 })
 

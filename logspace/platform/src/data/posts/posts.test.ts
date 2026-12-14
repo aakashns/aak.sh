@@ -182,7 +182,7 @@ describe('presentation', () => {
         alt: 'C',
         width: 500,
         height: 400,
-        srcset: `/posts/${ID}/c.jpg?w=320&v=v1 320w, /posts/${ID}/c.jpg?w=400&v=v1 400w, /posts/${ID}/c.jpg?w=480&v=v1 480w, /posts/${ID}/c.jpg?w=600&v=v1 500w`,
+        srcset: `/posts/${ID}/c.jpg?w=320&v=v1&auto=1 320w, /posts/${ID}/c.jpg?w=400&v=v1&auto=1 400w, /posts/${ID}/c.jpg?w=480&v=v1&auto=1 480w, /posts/${ID}/c.jpg?w=600&v=v1&auto=1 500w`,
       },
     ])
   })

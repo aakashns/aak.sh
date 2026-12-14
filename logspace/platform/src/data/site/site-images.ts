@@ -1,7 +1,7 @@
 // The URLs pages link the site's images with: the icon's files, the logos, and the banner image.
 // Each has the image's version, so a new upload gets new URLs and browsers can keep each for good.
 import { getSrcset } from '../../lib/image-widths.ts'
-import { urls } from '../../lib/urls.ts'
+import { negotiatedImageUrl, urls } from '../../lib/urls.ts'
 import type { SiteImage, SiteImages } from './site.ts'
 
 // The version of LogSpace's mark (../../lib/default-icon.png), the icon until one is uploaded: a
@@ -22,7 +22,8 @@ export function getIconHref(images: SiteImages, name: string): string {
 
 // The URL of a logo or the banner image.
 export function getSiteImageHref(image: SiteImage): string {
-  return `${urls.siteFile(image.file)}?v=${image.version}`
+  let url = `${urls.siteFile(image.file)}?v=${image.version}`
+  return image.file.endsWith('.webp') ? negotiatedImageUrl(url) : url
 }
 
 // The banner image's resized copies, for srcset.

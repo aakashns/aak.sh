@@ -251,6 +251,7 @@ export class SiteConfigCommands extends Context.Service<
             files.filter(
               (file) =>
                 file.key.endsWith(`-${image.version}.webp`) ||
+                file.key.endsWith(`-${image.version}.jpg`) ||
                 file.key.endsWith(`-${image.version}.png`),
             ),
             (file) => storage.remove(file.key),

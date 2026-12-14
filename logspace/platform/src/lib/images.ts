@@ -75,7 +75,7 @@ export class Images extends Context.Service<
     readonly resize: (
       bytes: Uint8Array,
       width: number,
-      format?: 'webp' | 'jpeg' | 'play',
+      format?: 'webp' | 'jpeg' | 'png' | 'play',
     ) => Effect.Effect<Uint8Array, ImageUnreadable>
     readonly processSiteImage: (
       kind: SiteImageKind,
@@ -99,13 +99,13 @@ export class Images extends Context.Service<
           ),
         resize: (bytes, width, format = 'webp') =>
           Effect.tryPromise({
-            try: () =>
-              format === 'play'
-                ? playPreview(bytes, width)
-                : new Bun.Image(bytes)
-                    .resize(width, undefined, { withoutEnlargement: true })
-                    [format]({ quality: 78 })
-                    .bytes(),
+            try: () => {
+              if (format === 'play') return playPreview(bytes, width)
+              let image = new Bun.Image(bytes).resize(width, undefined, {
+                withoutEnlargement: true,
+              })
+              return format === 'png' ? image.png().bytes() : image[format]({ quality: 78 }).bytes()
+            },
             catch: (cause) => new ImageUnreadable({ cause }),
           }),
         processSiteImage,

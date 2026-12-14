@@ -2,6 +2,8 @@
 // from the uploaded file the first time each is asked for (see images.ts), so a photo
 // can be uploaded at any size.
 
+import { negotiatedImageUrl } from './urls.ts'
+
 // What a page needs to know about one of a post's images: its size in pixels, upright (as EXIF
 // orientation shows it), and a hash of its contents for its URLs.
 export interface ImageInfo {
@@ -44,6 +46,9 @@ export function getResizedSources(info: { readonly width: number }) {
 // An image's srcset, from the URL of its file, or '' if it has no resized copies.
 export function getSrcset(url: string, name: string, info: ImageInfo): string {
   return getImageSources(name, info)
-    .map((source) => `${url}?w=${source.param}&v=${info.version} ${source.width}w`)
+    .map(({ param, width }) => {
+      let variant = negotiatedImageUrl(`${url}?w=${param}&v=${info.version}`)
+      return `${variant} ${width}w`
+    })
     .join(', ')
 }

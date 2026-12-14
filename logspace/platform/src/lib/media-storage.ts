@@ -28,7 +28,7 @@ export const mediaKeys = {
   postVariants: (id: string) => `variants/${id}/`,
   siteFile: (name: string, generation?: string) =>
     generation ? `site/generations/${generation}/${name}` : `site/${name}`,
-  // The banner image's resized copies, each <width>-<version>.webp (see ../data/site/files.ts).
+  // Resized banners and fallback logos, keyed by version and format (see ../data/site/files.ts).
   siteVariants: (name: string) => `site-variants/${name}/`,
   // A link preview's image, resized (see ../data/link-previews/link-previews.ts).
   linkImage: (name: string) => `link-images/${name}`,

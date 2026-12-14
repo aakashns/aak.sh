@@ -2,6 +2,12 @@
 // these paths; pages and feeds link with these functions, so a path is written down once. Ids and
 // file names are percent-encoded.
 
+// Earlier versions cached WebP for a year without Vary: Accept. Change the URL once
+// for every image whose format now depends on the request, even for unchanged uploads.
+export function negotiatedImageUrl(url: string): string {
+  return url + (url.includes('?') ? '&' : '?') + 'auto=1'
+}
+
 export const urls = {
   home: () => '/',
   about: () => '/about',
@@ -19,7 +25,8 @@ export const urls = {
   siteFile: (file: string) => `/site/${encodeURIComponent(file)}`,
   // A link preview's image, saved from the linked site and resized to `width` (one of
   // IMAGE_WIDTHS). `version` is a hash of the image, so the URL never serves anything else.
-  linkImage: (version: string, width: number) => `/link-images/${version}-${width}.webp`,
+  linkImage: (version: string, width: number) =>
+    negotiatedImageUrl(`/link-images/${version}-${width}.webp`),
   post: (id: string) => `/posts/${encodeURIComponent(id)}`,
   // One of a post's files, from media storage.
   postFile: (id: string, file: string) =>
