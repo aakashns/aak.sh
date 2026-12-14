@@ -95,8 +95,8 @@ test("demo loads, plays, and seeks with captions available", async ({
     .toBeGreaterThanOrEqual(10);
   const captions = await request.get("/demo.vtt");
   expect(await captions.text()).toContain("WEBVTT");
-  const poster = await request.get("/demo-poster.webp");
-  expect(poster.headers()["content-type"]).toContain("image/webp");
+  const poster = await request.get((await video.getAttribute("poster")) ?? "");
+  expect(poster.headers()["content-type"]).toContain("image/jpeg");
 });
 
 test("screenshots switch theme and load at twice their shown size", async ({
@@ -123,6 +123,22 @@ test("screenshots switch theme and load at twice their shown size", async ({
   }
   await expect(dark).toHaveAttribute("aria-pressed", "true");
   await expect(light).toHaveAttribute("aria-pressed", "false");
+});
+
+test("screenshots have a fallback without WebP", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("picture source").evaluateAll((sources) => {
+    for (const source of sources) source.remove();
+  });
+  for (const image of await page.locator(".screenshot img").all()) {
+    await image.evaluate(async (img: HTMLImageElement) => {
+      img.loading = "eager";
+      await img.decode();
+    });
+    expect(
+      await image.evaluate((img: HTMLImageElement) => img.currentSrc),
+    ).toMatch(/\.jpg$/);
+  }
 });
 
 test("serves the installer and icons, and rejects missing paths", async ({

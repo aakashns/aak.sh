@@ -275,6 +275,9 @@ describe('public destination policy', () => {
       let response = await h.app.fetch(src)
       expect(response.status).toBe(200)
       expect(response.headers.get('Content-Type')).toBe('image/webp')
+      let legacy = await h.app.fetch(src, { headers: { Accept: 'image/*' } })
+      expect(legacy.headers.get('Vary')).toBe('Accept')
+      expect(legacy.headers.get('Content-Type')).toBe('image/jpeg')
       expect(result?.title).toBe('With image')
     } finally {
       await h.dispose()

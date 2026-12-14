@@ -244,11 +244,16 @@ export class SiteConfigCommands extends Context.Service<
           (name) => storage.remove(mediaKeys.siteFile(name, image.generation)),
           { discard: true },
         )
-      // The banner's resized copies, made from a version of it that's gone.
+      // Resized banners and PNG logos made from a version that's gone.
       let removeVariants = (image: SiteImage) =>
         Effect.flatMap(storage.list(mediaKeys.siteVariants(image.file)), (files) =>
           Effect.forEach(
-            files.filter((file) => file.key.endsWith(`-${image.version}.webp`)),
+            files.filter(
+              (file) =>
+                file.key.endsWith(`-${image.version}.webp`) ||
+                file.key.endsWith(`-${image.version}.jpg`) ||
+                file.key.endsWith(`-${image.version}.png`),
+            ),
             (file) => storage.remove(file.key),
             { discard: true },
           ),

@@ -140,7 +140,7 @@ export function Home() {
             controls
             playsinline
             preload="none"
-            poster="/demo-poster.webp"
+            poster="/demo-poster.jpg"
             width="720"
             height="680"
             aria-label="LogSpace demo: explore Mira’s site and publish a new post"
@@ -227,15 +227,21 @@ export function Home() {
             <figure class="screenshot">
               <figcaption>{shot.caption}</figcaption>
               {(["dark", "light"] as const).map((theme) => (
-                <img
-                  class={theme}
-                  src={`/screenshots/${shot.name}-${theme}.webp`}
-                  alt={shot.alt}
-                  width="720"
-                  height="720"
-                  loading="lazy"
-                  decoding="async"
-                />
+                <picture>
+                  <source
+                    type="image/webp"
+                    srcset={`/screenshots/${shot.name}-${theme}.webp`}
+                  />
+                  <img
+                    class={theme}
+                    src={`/screenshots/${shot.name}-${theme}.jpg`}
+                    alt={shot.alt}
+                    width="720"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
               ))}
             </figure>
           ))}

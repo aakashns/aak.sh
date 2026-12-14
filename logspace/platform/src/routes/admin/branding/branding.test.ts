@@ -275,7 +275,7 @@ describe('the site’s images', () => {
     let html = await (await app.fetch('/')).text()
     // Without a dark theme logo, the logo is in both themes.
     expect(html).toContain(
-      `<a href="/" class="navbar-title"><img src="/site/logo.webp?v=${savedLogo.version}" alt="Test Site" width="256" height="64" class="site-logo" style="height: 1.2rem"></a>`,
+      `<a href="/" class="navbar-title"><img src="/site/logo.webp?v=${savedLogo.version}&amp;auto=1" alt="Test Site" width="256" height="64" class="site-logo" style="height: 1.2rem"></a>`,
     )
     expect(html).toContain(
       `<meta property="og:image" content="https://example.com/site/banner.jpg?v=${bannerImage.version}">`,
@@ -287,8 +287,8 @@ describe('the site’s images', () => {
     let v = bannerImage.version
     let banner = `/site/banner.jpg?v=${v}`
     let srcset = [320, 400, 480, 600, 680, 800, 960, 1160]
-      .map((width) => `/site/banner.jpg?w=${width}&amp;v=${v} ${width}w`)
-      .concat(`/site/banner.jpg?w=1400&amp;v=${v} 1200w`)
+      .map((width) => `/site/banner.jpg?w=${width}&amp;v=${v}&amp;auto=1 ${width}w`)
+      .concat(`/site/banner.jpg?w=1400&amp;v=${v}&amp;auto=1 1200w`)
       .join(', ')
     let sizes = '(min-width: 38rem) 38rem, 100vw'
     expect(html).toContain(
@@ -297,7 +297,14 @@ describe('the site’s images', () => {
     expect(html).toContain(
       `<link rel="preload" as="image" href="${banner}" imagesrcset="${srcset}" imagesizes="${sizes}" fetchpriority="high">`,
     )
-    let copy = await app.fetch(`/site/banner.jpg?w=600&v=${v}`)
+    let headers = { Accept: 'image/png,image/*;q=0.8,*/*;q=0.5' }
+    let legacyLogo = await app.fetch(`/site/logo.webp?v=${savedLogo.version}&auto=1`, { headers })
+    expect(legacyLogo.headers.get('Vary')).toBe('Accept')
+    expect((await imageSize(legacyLogo)).format).toBe('png')
+    let legacyBanner = await app.fetch(`/site/banner.jpg?w=600&v=${v}&auto=1`, { headers })
+    expect(legacyBanner.headers.get('Vary')).toBe('Accept')
+    expect(await imageSize(legacyBanner)).toEqual({ width: 600, height: 200, format: 'jpeg' })
+    let copy = await app.fetch(`/site/banner.jpg?w=600&v=${v}&auto=1`)
     expect(copy.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable')
     expect(await imageSize(copy)).toEqual({ width: 600, height: 200, format: 'webp' })
     expect(await imageSize(await app.fetch(`/site/banner.jpg?w=1400&v=${v}`))).toEqual({
@@ -305,6 +312,11 @@ describe('the site’s images', () => {
       height: 400,
       format: 'webp',
     })
+    let storage = await app.run(MediaStorage)
+    let variants = mediaKeys.siteVariants('banner.jpg')
+    for (let extension of ['jpg', 'webp']) {
+      expect(await app.run(storage.has(`${variants}600-${v}.${extension}`))).toBe(true)
+    }
     // Only at the widths in srcset, the current version, and for the banner.
     for (let url of [
       `/site/banner.jpg?w=801&v=${v}`,
@@ -318,13 +330,15 @@ describe('the site’s images', () => {
 
     // A PNG stays a PNG, and the JPEG it replaces goes, with its copies.
     await save(imageForm({ bannerImage: await png(1200, 630) }, { bannerImageAlt: 'Red' }))
-    expect((await savedConfig()).bannerImage?.file).toBe('banner.png')
+    let pngBanner = defined((await savedConfig()).bannerImage, 'PNG banner')
+    expect(pngBanner.file).toBe('banner.png')
+    let pngCopy = await app.fetch(`/site/banner.png?w=320&v=${pngBanner.version}&auto=1`, {
+      headers,
+    })
+    expect(await imageSize(pngCopy)).toEqual({ width: 320, height: 168, format: 'png' })
     expect((await app.fetch('/site/banner.jpg')).status).toBe(404)
     expect((await app.fetch('/site/banner.png')).status).toBe(200)
-    let copies = await app.run(
-      Effect.flatMap(MediaStorage, (storage) => storage.list(mediaKeys.siteVariants('banner.jpg'))),
-    )
-    expect(copies).toEqual([])
+    expect(await app.run(storage.list(variants))).toEqual([])
 
     let removed = imageForm({})
     for (let kind of ['logo', 'darkLogo', 'icon', 'bannerImage']) removed.set(`${kind}Remove`, 'on')
@@ -348,7 +362,7 @@ describe('the site’s images', () => {
     let darkLogo = defined((await savedConfig()).darkLogo, 'the dark theme logo')
     expect([darkLogo.file, darkLogo.width, darkLogo.height]).toEqual(['dark-logo.webp', 256, 64])
     expect(await navbar()).toBe(
-      `<img src="/site/dark-logo.webp?v=${darkLogo.version}" alt="Test Site" width="256" height="64" class="site-logo" style="height: 1.2rem">`,
+      `<img src="/site/dark-logo.webp?v=${darkLogo.version}&amp;auto=1" alt="Test Site" width="256" height="64" class="site-logo" style="height: 1.2rem">`,
     )
 
     // A logo smaller than the navbar needs is kept as it is.
@@ -356,15 +370,15 @@ describe('the site’s images', () => {
     let logo = defined((await savedConfig()).logo, 'the logo')
     expect([logo.width, logo.height]).toEqual([120, 40])
     expect(await navbar()).toBe(
-      `<img src="/site/logo.webp?v=${logo.version}" alt="Test Site" width="120" height="40" class="site-logo in-light-theme" style="height: 1.2rem">` +
-        `<img src="/site/dark-logo.webp?v=${darkLogo.version}" alt="Test Site" width="256" height="64" class="site-logo in-dark-theme" style="height: 1.2rem">`,
+      `<img src="/site/logo.webp?v=${logo.version}&amp;auto=1" alt="Test Site" width="120" height="40" class="site-logo in-light-theme" style="height: 1.2rem">` +
+        `<img src="/site/dark-logo.webp?v=${darkLogo.version}&amp;auto=1" alt="Test Site" width="256" height="64" class="site-logo in-dark-theme" style="height: 1.2rem">`,
     )
     let config = await (await app.adminFetch('/admin/branding')).text()
     expect(config).toContain(
-      `<div class="image-preview checkered light-preview"><img src="/site/logo.webp?v=${logo.version}"`,
+      `<div class="image-preview checkered light-preview"><img src="/site/logo.webp?v=${logo.version}&amp;auto=1"`,
     )
     expect(config).toContain(
-      `<div class="image-preview checkered dark-preview"><img src="/site/dark-logo.webp?v=${darkLogo.version}"`,
+      `<div class="image-preview checkered dark-preview"><img src="/site/dark-logo.webp?v=${darkLogo.version}&amp;auto=1"`,
     )
 
     let removed = imageForm({})
@@ -372,7 +386,7 @@ describe('the site’s images', () => {
     expect((await save(removed)).status).toBe(303)
     expect((await app.fetch('/site/dark-logo.webp')).status).toBe(404)
     expect(await navbar()).toBe(
-      `<img src="/site/logo.webp?v=${logo.version}" alt="Test Site" width="120" height="40" class="site-logo" style="height: 1.2rem">`,
+      `<img src="/site/logo.webp?v=${logo.version}&amp;auto=1" alt="Test Site" width="120" height="40" class="site-logo" style="height: 1.2rem">`,
     )
   })
 

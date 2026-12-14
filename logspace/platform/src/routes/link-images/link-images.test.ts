@@ -54,9 +54,9 @@ describe('link previews', () => {
   it('shows the link’s image from its saved copies, not the other site', async () => {
     let html = await (await linked.fetch(`/posts/${(await textPost()).id}`)).text()
     expect(html).toContain(
-      `<img src="/link-images/${version}-600.webp" srcset="/link-images/${version}-320.webp 320w, ` +
-        `/link-images/${version}-400.webp 400w, /link-images/${version}-480.webp 480w, ` +
-        `/link-images/${version}-600.webp 500w" sizes="(min-width: 38rem) 36rem, calc(100vw - 2rem)" ` +
+      `<img src="/link-images/${version}-600.webp?auto=1" srcset="/link-images/${version}-320.webp?auto=1 320w, ` +
+        `/link-images/${version}-400.webp?auto=1 400w, /link-images/${version}-480.webp?auto=1 480w, ` +
+        `/link-images/${version}-600.webp?auto=1 500w" sizes="(min-width: 38rem) 36rem, calc(100vw - 2rem)" ` +
         `alt="" width="500" height="262" loading="lazy" decoding="async" class="card-image">`,
     )
     expect(html).not.toContain('https://remix.run/share.jpg')

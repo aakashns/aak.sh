@@ -118,7 +118,9 @@ header.site .name svg {
 }
 header.site nav {
   display: flex;
-  gap: 1.25em;
+}
+header.site nav a + a {
+  margin-left: 1.25em;
 }
 header.site nav a {
   color: var(--muted);
@@ -165,7 +167,6 @@ figcaption {
 .command {
   display: flex;
   align-items: center;
-  gap: 1em;
   margin-bottom: 0.8em;
   padding: 0.7em 0.7em 0.7em 1em;
   background: var(--surface);
@@ -179,6 +180,7 @@ figcaption {
   overflow-x: auto;
 }
 .command button {
+  margin-left: 1em;
   flex: none;
   padding: 0.2em 0.7em;
   font: inherit;
@@ -310,7 +312,7 @@ section + section {
     column-gap: 1em;
     margin-bottom: 2.5rem;
   }
-  header.site nav {
-    gap: 1em;
+  header.site nav a + a {
+    margin-left: 1em;
   }
 }

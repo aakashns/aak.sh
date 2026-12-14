@@ -3,7 +3,7 @@
 import { Array as Arr } from 'effect'
 
 import { getImageSources, getSrcset, type ImageInfo } from '../../lib/image-widths.ts'
-import { urls } from '../../lib/urls.ts'
+import { negotiatedImageUrl, urls } from '../../lib/urls.ts'
 import { captionText, renderCaption } from './caption.ts'
 import { clamp } from './format.ts'
 import type { PhotoRecord, PostRecord } from './post.ts'
@@ -162,7 +162,9 @@ function getSocialImage(url: string, name: string, info?: ImageInfo, alt?: strin
 function getPosterUrl(url: string, name: string, info: ImageInfo): string {
   let sources = getImageSources(name, info)
   let source = sources.find((source) => source.param >= POSTER_WIDTH) ?? sources.at(-1)
-  return source ? `${url}?w=${source.param}&v=${info.version}` : `${url}?v=${info.version}`
+  return source
+    ? negotiatedImageUrl(`${url}?w=${source.param}&v=${info.version}`)
+    : `${url}?v=${info.version}`
 }
 
 const POSTER_WIDTH = 1160

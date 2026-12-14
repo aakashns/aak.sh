@@ -8,6 +8,7 @@ import { isSiteConfigured, type SavedSiteConfig, type SiteConfig } from '../data
 import { urls } from '../lib/urls.ts'
 import { ComposeLink, CONTROLS_STYLES, ThemeToggle } from './controls.tsx'
 import layoutCss from './layout.css' with { type: 'text' }
+import legacyCss from './legacy.css' with { type: 'text' }
 import resetCss from './reset.css' with { type: 'text' }
 import { SiteLogo } from './site-logo.tsx'
 import { stylesheet } from './stylesheet.ts'
@@ -19,6 +20,9 @@ import { BUTTON_STYLES } from './ui/button.tsx'
 // ../lib/http/assets.ts).
 export const DOCUMENT_STYLES =
   stylesheet(resetCss, themeCss, layoutCss) + BUTTON_STYLES + CONTROLS_STYLES
+
+// Only web pages need the reading fallback. Email shares DOCUMENT_STYLES.
+const LEGACY_STYLES = stylesheet(legacyCss)
 
 // The app's name, which pages show as the site's title until the site has one.
 const APP_NAME = 'LogSpace'
@@ -115,7 +119,7 @@ export function Document(props: DocumentProps): Html {
                 href={site.siteUrl + urls.rss()}
               />
             ) : null}
-            <style>{raw(page.stylesheet + styles)}</style>
+            <style>{raw(page.stylesheet + styles + LEGACY_STYLES)}</style>
             <title>{meta.title ? `${meta.title} · ${site.siteTitle}` : site.siteTitle}</title>
             <meta name="description" content={description} />
             {meta.noindex ? <meta name="robots" content="noindex" /> : null}

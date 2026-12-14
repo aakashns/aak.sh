@@ -168,7 +168,7 @@ describe('a post’s page and files', () => {
     expect(img).toMatch(/ sizes="[^"]+"/)
     let srcset = img.match(/ srcset="([^"]+)"/)?.[1] ?? ''
     let [url = '', descriptor] = srcset.replaceAll('&amp;', '&').split(' ')
-    expect(url).toMatch(/^\/posts\/drdp3ei6fd\/hike-1\.jpg\?w=320&v=[0-9a-f]{12}$/)
+    expect(url).toMatch(/^\/posts\/drdp3ei6fd\/hike-1\.jpg\?w=320&v=[0-9a-f]{12}&auto=1$/)
     expect(descriptor).toBe('32w')
 
     // Concurrent requests for a copy that isn't made yet share one resize.
@@ -178,6 +178,17 @@ describe('a post’s page and files', () => {
     expect(new Uint8Array(await resized.arrayBuffer())).toEqual(
       new Uint8Array(await again.arrayBuffer()),
     )
+
+    expect(resized.headers.get('Vary')).toBe('Accept')
+    let headers = { Accept: 'image/png,image/*;q=0.8,*/*;q=0.5' }
+    let legacy = await app.fetch(url, { headers })
+    expect(legacy.headers.get('Vary')).toBe('Accept')
+    expect(legacy.headers.get('Content-Type')).toBe('image/jpeg')
+    expect((await new Bun.Image(await legacy.bytes()).metadata()).format).toBe('jpeg')
+    let explicit = await app.fetch(url + '&format=webp', { headers })
+    expect(explicit.headers.get('Content-Type')).toBe('image/webp')
+    let modern = await app.fetch(url, { headers: { Accept: 'image/webp,image/*' } })
+    expect(modern.headers.get('Content-Type')).toBe('image/webp')
 
     let original = await app.fetch(post.photos[0].src)
     expect(original.headers.get('Content-Type')).toBe('image/jpeg')
@@ -213,7 +224,7 @@ describe('a post’s page and files', () => {
     if (result?.type !== 'video') throw new Error('No video post')
     expect(result.video.width).toBe(64)
     expect(result.video.height).toBe(36)
-    expect(result.video.poster).toMatch(/poster\.jpg\?w=320&v=/)
+    expect(result.video.poster).toMatch(/poster\.jpg\?w=320&v=[0-9a-f]{12}&auto=1$/)
     expect(result.video.posterImage).toMatch(/poster\.jpg\?v=/)
   })
 
