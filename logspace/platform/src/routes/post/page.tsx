@@ -21,7 +21,7 @@ export function PostPage(props: {
   return (
     <article class="post-page">
       <PostMeta post={post} siteUrl={siteUrl} />
-      <PostText post={post} />
+      <PostText post={post} siteUrl={siteUrl} />
       <PostMedia post={post} preview={preview} priority />
       <BackHome />
     </article>

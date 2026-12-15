@@ -416,7 +416,7 @@ export function ComposerPreview(props: ComposerProps): Html {
   return (
     <article class="feed-post">
       <PostMeta post={post} siteUrl={siteUrl} />
-      <PostText post={post} />
+      <PostText post={post} siteUrl={siteUrl} />
       {linkPreview && linkCardId ? (
         <LoadingLinkCard id={linkCardId} preview={linkPreview} />
       ) : (

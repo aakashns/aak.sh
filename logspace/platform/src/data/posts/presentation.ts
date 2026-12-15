@@ -6,7 +6,7 @@ import { getImageSources, getSrcset, type ImageInfo } from '../../lib/image-widt
 import { negotiatedImageUrl, urls } from '../../lib/urls.ts'
 import { captionText, renderCaption } from './caption.ts'
 import { clamp } from './format.ts'
-import { markdownText, renderMarkdown } from './markdown.ts'
+import { markdownText } from './markdown.ts'
 import type { PhotoRecord, PostRecord } from './post.ts'
 
 // The `sizes` of a photo shown across the content column (36rem wide inside its padding, see
@@ -36,7 +36,7 @@ export interface TextPost extends BasePost {
 
 export interface MarkdownPost extends BasePost {
   readonly type: 'markdown'
-  readonly html: string
+  readonly markdown: string
   readonly text: string
 }
 
@@ -118,7 +118,7 @@ export function toPost(
       return {
         ...base,
         type: 'markdown',
-        html: renderMarkdown(post.markdown),
+        markdown: post.markdown,
         text: markdownText(post.markdown),
       }
     case 'text':

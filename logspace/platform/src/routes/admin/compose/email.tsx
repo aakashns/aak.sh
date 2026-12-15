@@ -77,7 +77,7 @@ export const newPostEmail: NewPostEmail = (post, site, unsubscribeUrl) => {
                 {post.city ? ` · ${post.city}` : null}
               </p>
             </header>
-            <PostText post={post} />
+            <PostText post={post} siteUrl={site.siteUrl} />
             {post.type === 'photos' ? (
               <div class="photo-list">
                 {post.photos.map((photo) => (

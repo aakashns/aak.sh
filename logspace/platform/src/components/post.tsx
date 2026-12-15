@@ -4,6 +4,7 @@ import type { Array as Arr } from 'effect'
 import { raw, type Child, type Html } from '#jsx/jsx-runtime'
 
 import { formatPostDate } from '../data/posts/format.ts'
+import { renderMarkdown } from '../data/posts/markdown.ts'
 import {
   FULL_WIDTH_IMAGE_SIZES,
   type LinkPreview,
@@ -56,16 +57,29 @@ export function Caption(props: { html: string }): Html {
 const CHECK_LENGTH =
   "el.classList.toggle('clipped', el.firstElementChild.scrollHeight > el.firstElementChild.clientHeight)"
 
-export function PostText({ post, feed }: { post: Post; feed?: boolean }): Html | null {
+export function PostText({
+  post,
+  siteUrl,
+  feed,
+}: {
+  post: Post
+  siteUrl: string
+  feed?: boolean
+}): Html | null {
   if (post.type !== 'markdown') return post.captionHtml ? <Caption html={post.captionHtml} /> : null
   let content = (
     <div class="markdown" data-ignore>
-      {raw(post.html)}
+      {raw(renderMarkdown(post.markdown, siteUrl + urls.post(post.id)))}
     </div>
   )
   if (!feed) return content
   return (
-    <div class="excerpt" data-init={CHECK_LENGTH} data-on:resize__window={CHECK_LENGTH}>
+    <div
+      class="excerpt"
+      data-init={CHECK_LENGTH}
+      data-on:resize__window={CHECK_LENGTH}
+      data-on:focusout={CHECK_LENGTH}
+    >
       {content}
       <a class="show-more" href={urls.post(post.id)}>
         Show more

@@ -23,7 +23,7 @@ export function Feed(props: { items: readonly FeedItem[]; siteUrl: string }): Ht
                 screen readers, which use the timestamp link instead. */}
             <a href={urls.post(post.id)} aria-hidden="true" tabindex="-1" class="post-link" />
             <PostMeta post={post} siteUrl={props.siteUrl} />
-            <PostText post={post} feed />
+            <PostText post={post} siteUrl={props.siteUrl} feed />
             <PostMedia post={post} preview={preview} priority={index === 0} />
           </article>
         </>

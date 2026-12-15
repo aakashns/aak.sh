@@ -304,7 +304,10 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await page.goto(url.replace('/posts/', '/admin/posts/') + '/edit')
   await expect(page.getByLabel('Add photos')).toBeDisabled()
   await expect(input).toHaveValue('Field notes\n\nA **short** post.')
-  const draft = 'Field notes\n\n' + 'A paragraph about the walk.\n\n'.repeat(12) + '## The end'
+  const draft =
+    'Field notes\n\n[Yesterday](earlier)\n\n' +
+    'A paragraph about the walk.\n\n'.repeat(12) +
+    '## The end'
   await input.fill(draft)
   await expect(preview.locator('h2')).toHaveText('The end')
   await page.getByRole('button', { name: 'Save' }).click()
@@ -313,6 +316,14 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await expect(page.locator('.excerpt')).toHaveClass(/clipped/)
   const excerpt = page.locator('.excerpt .markdown')
   expect(await excerpt.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  const link = excerpt.getByRole('link', { name: 'Yesterday' })
+  await expect(link).toHaveAttribute('href', new URL('earlier', url).href)
+  await link.focus()
+  // Wait for the resize handler to run while :focus-within still expands the excerpt.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')))
+  await link.blur()
+  await expect(page.getByRole('link', { name: 'Show more' })).toBeVisible()
   const reader = await browser.newPage({ javaScriptEnabled: false })
   try {
     await reader.goto(page.url())
