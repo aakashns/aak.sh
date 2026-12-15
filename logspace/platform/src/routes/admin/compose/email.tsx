@@ -54,7 +54,9 @@ function EmailPhoto(props: { photo: Photo }): Html {
 export const newPostEmail: NewPostEmail = (post, site, unsubscribeUrl) => {
   let postUrl = site.siteUrl + urls.post(post.id)
   let poster = post.type === 'video' ? post.video.poster : undefined
-  let subject = clamp(summarizePost(post), 80)
+  let text = postPlainText(post)
+  let summary = summarizePost(post, text)
+  let subject = clamp(summary, 80)
   let html = (
     <html lang="en">
       <head>
@@ -124,7 +126,7 @@ export const newPostEmail: NewPostEmail = (post, site, unsubscribeUrl) => {
   return {
     subject,
     text:
-      `${postPlainText(post) || summarizePost(post)}\n\n${postUrl}\n\n` +
+      `${text || summary}\n\n${postUrl}\n\n` +
       `To unsubscribe: ${unsubscribeUrl}\n` +
       `You’re subscribed to ${site.siteTitle} (${site.siteUrl}).\n`,
     html: `<!DOCTYPE html>${html.value}`,

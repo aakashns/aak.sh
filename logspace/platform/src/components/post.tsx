@@ -57,15 +57,8 @@ export function Caption(props: { html: string }): Html {
 const CHECK_LENGTH =
   "el.classList.toggle('clipped', el.firstElementChild.scrollHeight > el.firstElementChild.clientHeight)"
 
-export function PostText({
-  post,
-  siteUrl,
-  feed,
-}: {
-  post: Post
-  siteUrl: string
-  feed?: boolean
-}): Html | null {
+export function PostText(props: { post: Post; siteUrl: string; feed?: boolean }): Html | null {
+  let { post, siteUrl, feed } = props
   if (post.type !== 'markdown') return post.captionHtml ? <Caption html={post.captionHtml} /> : null
   let content = (
     <div class="markdown" data-ignore>

@@ -37,7 +37,6 @@ export interface TextPost extends BasePost {
 export interface MarkdownPost extends BasePost {
   readonly type: 'markdown'
   readonly markdown: string
-  readonly text: string
 }
 
 export interface PhotosPost extends BasePost {
@@ -115,12 +114,7 @@ export function toPost(
 
   switch (post.type) {
     case 'markdown':
-      return {
-        ...base,
-        type: 'markdown',
-        markdown: post.markdown,
-        text: markdownText(post.markdown),
-      }
+      return post
     case 'text':
       return { ...base, type: 'text', caption: post.caption }
     case 'photos':
@@ -206,7 +200,7 @@ interface MetaImage {
 }
 
 export function postPlainText(post: Post): string {
-  if (post.type === 'markdown') return post.text
+  if (post.type === 'markdown') return markdownText(post.markdown)
   return post.caption ? captionText(post.caption) : ''
 }
 
@@ -214,7 +208,7 @@ export function postPlainText(post: Post): string {
 // first photo or the video's poster.
 export function getPostMeta(post: Post): PageMeta {
   let text = postPlainText(post)
-  let [firstLine = ''] = text.split('\n')
+  let [firstLine = ''] = text.split('\n', 1)
   return {
     path: urls.post(post.id),
     title: clamp(firstLine, 60) || 'Post',
@@ -249,9 +243,8 @@ export function getPriorityImage(post: Post): PreloadImage | undefined {
 }
 
 // One line describing a post, for the admin's list: the first line, else its media.
-export function summarizePost(post: Post): string {
-  let text = postPlainText(post)
-  let firstLine = text.split('\n')[0]
+export function summarizePost(post: Post, text = postPlainText(post)): string {
+  let firstLine = text.split('\n', 1)[0]
   if (firstLine) return firstLine
   if (post.type === 'photos') {
     return post.photos.length === 1 ? '1 photo' : `${post.photos.length} photos`

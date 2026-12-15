@@ -46,37 +46,16 @@ export function renderMarkdown(source: string, postUrl: string): string {
     .replaceAll('\n', '<br>')
 }
 
-// Plain text for the post title, metadata and email.
+// Preserve the first line even when the heading is empty. A reference definition
+// later in the document can change what the heading displays.
+const line = (s: string) => s + '\n'
+const cell = (s: string) => s + ' '
+const plainText = { heading: line, paragraph: line, listItem: line, tr: line, th: cell, td: cell }
+
 export function markdownText(source: string): string {
-  let block = (s: string) => s + '\n'
-  return Bun.markdown
-    .render(
-      source,
-      {
-        heading: block,
-        paragraph: block,
-        listItem: block,
-        tr: block,
-        th: (s) => s + ' ',
-        td: (s) => s + ' ',
-      },
-      options,
-    )
-    .trim()
+  return Bun.markdown.render(source, plainText, options).trimEnd()
 }
 
 export function hasMarkdownTitle(source: string): boolean {
-  if (!source.startsWith('# ')) return false
-  // A reference definition later in the post can change the first heading's visible text.
-  let title: string | undefined
-  Bun.markdown.render(
-    source,
-    {
-      heading: (text) => {
-        title ??= text.trim()
-      },
-    },
-    options,
-  )
-  return !!title
+  return source.startsWith('# ') && !!markdownText(source).split('\n', 1)[0]?.trim()
 }

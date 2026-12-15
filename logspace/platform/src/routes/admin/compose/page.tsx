@@ -37,6 +37,7 @@ import {
   type LinkPreview,
   type Photo,
   type Post,
+  postPlainText,
   type Video,
 } from '../../../data/posts/presentation.ts'
 import { urls } from '../../../lib/urls.ts'
@@ -84,6 +85,7 @@ const DROP_HANDLERS = {
 
 export function ComposePage(props: ComposerProps): Html {
   let { values, published } = props
+  let markdown = values.markdown !== undefined
   return (
     <section class="admin-page">
       <div class="admin-heading">
@@ -96,14 +98,14 @@ export function ComposePage(props: ComposerProps): Html {
         action={urls.admin.savePost()}
         enctype="multipart/form-data"
         class="composer"
-        data-signals={values.markdown !== undefined ? '{_markdown: true}' : '{_markdown: false}'}
+        data-signals={`{_markdown: ${markdown}}`}
       >
         <input type="hidden" name="post_id" value={values.id} />
         <WritingInput values={values} />
         <ComposerIssues issues={props.issues} />
         <ComposerMedia {...props} />
         <div class="composer-bar">
-          <ComposerTools markdown={values.markdown !== undefined} />
+          <ComposerTools markdown={markdown} />
           <div class="actions">
             {/* Opens the dialog below with command/commandfor, which needs no JavaScript. */}
             {published ? (
@@ -232,9 +234,7 @@ export function ComposerMedia(props: ComposerProps): Html {
     <div
       id={COMPOSER_IDS.media}
       class="composer-media"
-      data-signals={
-        post.type === 'photos' || post.type === 'video' ? '{_hasMedia: true}' : '{_hasMedia: false}'
-      }
+      data-signals={`{_hasMedia: ${post.type === 'photos' || post.type === 'video'}}`}
     >
       {post.type === 'photos' ? <PhotoTiles photos={post.photos} files={values.photos} /> : null}
       {post.type === 'video' && values.video ? (
@@ -410,7 +410,7 @@ function MediaPicker(props: {
 // The post as the feed will show it.
 export function ComposerPreview(props: ComposerProps): Html {
   let { post, linkPreview, linkCardId, siteUrl } = props
-  if ((post.type === 'text' && !post.captionHtml) || (post.type === 'markdown' && !post.text)) {
+  if ((post.type === 'text' || post.type === 'markdown') && !postPlainText(post).trim()) {
     return <p class="muted composer-empty">Your post shows here as you write it.</p>
   }
   return (
