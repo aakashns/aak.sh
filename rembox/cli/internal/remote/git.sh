@@ -48,7 +48,7 @@ setup_git() {
   name=$(git config --global --get user.name || true)
   email=$(git config --global --get user.email || true)
   if [[ -z $name || -z $email ]] && gh auth status --hostname github.com &>/dev/null &&
-    profile=$(gh api user --jq '.name // "", .email // "", .login, .id'); then
+    profile=$(gh api --hostname github.com user --jq '.name // "", .email // "", .login, .id'); then
     { IFS= read -r new_name; IFS= read -r new_email; IFS= read -r login; IFS= read -r id; } <<<"$profile"
     new_name=${new_name:-$login}
     new_email=${new_email:-$id+$login@users.noreply.github.com}
@@ -76,9 +76,10 @@ setup_git() {
 setup_github() {
   step "Log in to GitHub with gh"
   ((EUID != 0)) || fail "Run this as your user, not root."
+  GITHUB_LOGIN='' # Only offer monorepos for a confirmed github.com account.
   local question="Log in to GitHub now?" default=yes login
   if gh auth status --hostname github.com &>/dev/null; then
-    login=$(gh api user --jq .login 2>/dev/null || true)
+    login=$(gh api --hostname github.com user --jq .login 2>/dev/null || true)
     question="gh is logged in to GitHub${login:+ as $login}. Log in again?" default=no
   else
     info "gh logs in with a code: open the link it shows on any device, and enter the code. Coding agents running as you can use this login too."
@@ -99,7 +100,12 @@ setup_github() {
   if [[ $(git config --global --get-all credential.https://github.com.helper || true) != *'gh auth git-credential'* ]]; then
     run gh auth setup-git --hostname github.com
   fi
-  login=$(gh api user --jq .login 2>/dev/null || echo 'you')
+  if ! login=$(gh api --hostname github.com user --jq .login 2>/dev/null); then
+    warn "Couldn't verify your GitHub account. Run rembox setup again later to set up monorepos."
+    checklist warn "Couldn't verify your GitHub account"
+    return
+  fi
+  GITHUB_LOGIN=$login
   ok "gh is logged in to GitHub as $login, and git uses its login for github.com."
   checklist ok "gh logged in to GitHub as $login"
 }
