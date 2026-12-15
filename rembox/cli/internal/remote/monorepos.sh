@@ -3,7 +3,7 @@ setup_monorepos() {
   local login=$1 name visibility
   [[ -n $login ]] || return 0
   step "Set up GitHub monorepos"
-  info "rembox will create two repositories under your GitHub account (github.com/$login) — a public one called open-source and a private one called closed-source — if they don't already exist."
+  info "rembox will create two repositories under your GitHub account (github.com/$login), a public one called \"open-source\" and a private one called \"closed-source\", if they don't already exist."
   if ! confirm "Set up both repositories?"; then
     checklist skip "Skipped GitHub monorepos"
     return
