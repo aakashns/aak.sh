@@ -299,22 +299,24 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await publish(page)
   const url = page.url()
   await page.goto('/')
-  await expect(page.locator('.excerpt h1')).toHaveText('Field notes')
+  await expect(page.locator('.excerpt h2')).toHaveText('Field notes')
   await expect(page.getByText('Show more')).toBeHidden()
   await page.goto(url.replace('/posts/', '/admin/posts/') + '/edit')
   await expect(page.getByLabel('Add photos')).toBeDisabled()
   await expect(input).toHaveValue('Field notes\n\nA **short** post.')
   const draft =
-    'Field notes\n\n[Yesterday](earlier)\n\n' +
-    'A paragraph about the walk.\n\n'.repeat(12) +
-    '## The end'
-  await input.fill(draft)
+    'Field notes\n\n[Yesterday](earlier)\n\n' + 'A line about the walk.\n'.repeat(22) + '## The end'
+  // Paste the draft in one edit so a trailing preview request can’t race Save.
+  await input.selectText()
+  await page.keyboard.insertText(draft)
   await expect(preview.locator('h2')).toHaveText('The end')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page).toHaveURL(url)
   await page.goto('/')
   await expect(page.locator('.excerpt')).toHaveClass(/clipped/)
   const excerpt = page.locator('.excerpt .markdown')
+  await expect(excerpt.locator('h3')).toHaveText('The end')
+  await expect(excerpt).toHaveCSS('max-height', '640px')
   expect(await excerpt.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
   const link = excerpt.getByRole('link', { name: 'Yesterday' })
   await expect(link).toHaveAttribute('href', new URL('earlier', url).href)
@@ -334,6 +336,7 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   }
   await page.getByRole('link', { name: 'Show more' }).click()
   await expect(page).toHaveURL(url)
+  await expect(page.locator('.post-page h1')).toHaveText('Field notes')
   await expect(page.locator('.post-page h2')).toHaveText('The end')
   await expect(page.locator('.excerpt')).toHaveCount(0)
 })

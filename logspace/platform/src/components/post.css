@@ -108,7 +108,7 @@
   /* Reveal the whole post when tabbing through links below the cutoff. */
   .excerpt {
     & .markdown {
-      max-height: 20rem;
+      max-height: 40rem;
       overflow: clip;
     }
     &.clipped .markdown:not(:focus-within) {
