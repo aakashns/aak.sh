@@ -9,7 +9,7 @@ const options = {
   tasklists: false,
 }
 
-export function renderMarkdown(source: string, postUrl: string): string {
+export function renderMarkdown(source: string, postUrl: string, headingOffset: 0 | 1 = 0): string {
   // Like captions, keep line breaks in the writing. Bun passes code newlines through
   // text(), but emits paragraph and list breaks directly between text runs.
   return Bun.markdown
@@ -17,7 +17,10 @@ export function renderMarkdown(source: string, postUrl: string): string {
       source,
       {
         text: (s) => escapeHtml(s).replaceAll('\n', '&#10;'),
-        heading: (s, { level }) => `<h${level}>${s}</h${level}>`,
+        heading: (s, { level }) => {
+          let rank = Math.min(level + headingOffset, 6)
+          return `<h${rank}>${s}</h${rank}>`
+        },
         paragraph: (s) => `<p>${s}</p>`,
         strong: (s) => `<strong>${s}</strong>`,
         emphasis: (s) => `<em>${s}</em>`,
