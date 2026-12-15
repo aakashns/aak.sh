@@ -10,6 +10,21 @@ curl -fsSL https://rembox.aak.sh/install.sh | sh
 
 Run `rembox setup` to begin setting up a remote server.
 
+After GitHub login, setup asks before creating two monorepos in your account.
+Use `open-source` (public) for projects anyone can read and `closed-source`
+(private) for private work. Each starts with an `AGENTS.md` that tells coding
+agents who can read the repository and to keep each project in its own
+top-level directory.
+
+Work in `~/dev/open-source` and `~/dev/closed-source`. The separate clones in
+`~/prod` track only `main`. After a PR merges, deploy by running
+`git pull --ff-only` in the corresponding production clone.
+
+Rerunning setup restores missing clones without pulling or switching branches
+in existing ones. It initializes empty repositories and leaves existing commits
+and files alone. If a repository has the wrong visibility, setup warns and
+skips it.
+
 ## Layout
 
 - [`cli/`](cli): the `rembox` command, in Go. `make help` lists the build, test and release targets.
@@ -26,6 +41,7 @@ Run `rembox setup` to begin setting up a remote server.
 - [`hostname.sh`](cli/internal/remote/hostname.sh): makes the server's name in rembox its hostname.
 - [`swap.sh`](cli/internal/remote/swap.sh): adds a swap file as big as memory, up to 4 GiB.
 - [`git.sh`](cli/internal/remote/git.sh): has apt install gh from GitHub's apt repo; later, as your user, sets your name and email for git and logs gh in to GitHub.
+- [`monorepos.sh`](cli/internal/remote/monorepos.sh) offers to create and clone the two monorepos after GitHub login.
 - [`postgres.sh`](cli/internal/remote/postgres.sh): has apt install PostgreSQL from PostgreSQL's apt repo, with PostgreSQL's own script; later, adds a PostgreSQL superuser for your user, so it can run psql as itself.
 - [`update.sh`](cli/internal/remote/update.sh): upgrades packages, turns on daily security updates, after which apt cleans up, and installs dev tools (Podman, and fzf, zoxide and Zellij from their latest releases).
 - [`cleanup.sh`](cli/internal/remote/cleanup.sh): keeps the journal under 500 MB; later, as your user, adds a timer that cleans up every day at 4 AM, your Mac's time. It closes previews started with `cf tunnels quick-start` and any OpenTunnel routes left over from earlier releases, stops their dev servers and containers, and prunes caches. Cleanup checks the connector’s local `/quicktunnel` endpoint. If it cannot verify the tunnel type, it leaves the process running and reports a failure in `journalctl --user -u rembox-cleanup`. Standalone cloudflared processes are left alone.

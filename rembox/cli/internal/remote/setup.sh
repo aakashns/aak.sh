@@ -24,7 +24,8 @@
 #     ~/bin, sets up zsh and Zellij for USER, logs gh in to GitHub, if USER
 #     likes, and sets the name and email for git commits, from GitHub, or if
 #     gh isn't logged in, GIT_NAME and GIT_EMAIL, from git on your Mac (either
-#     may be empty), installs the latest bun, Node, Python and Rust, or asks to
+#     may be empty), offers to set up public and private GitHub monorepos,
+#     installs the latest bun, Node, Python and Rust, or asks to
 #     upgrade them, then installs the coding agents USER picks, and logs them
 #     in, installs the latest Playwright, with Chromium, for them, cf,
 #     Cloudflare's CLI, writes instructions about the server, installs T3 Code,
@@ -84,6 +85,8 @@ main() {
     setup_zellij
     setup_github
     setup_git "$2" "$3"
+    checklist_send
+    setup_monorepos "$GITHUB_LOGIN"
     checklist_send
     setup_toolchains
     checklist_send
