@@ -114,6 +114,22 @@ beforeEach(async () => {
 afterAll(app.dispose)
 
 describe('a new post', () => {
+  it('uses the Markdown title and full post for email and RSS', async () => {
+    await subscribe('reader@example.com')
+    await publish([
+      ['post_id', 'markdown01'],
+      ['markdown', 'Field *notes*\r\n\r\nThe **end**.'],
+    ])
+    await sent(1)
+    let email = defined(emails[0], 'a message')
+    expect(email.subject).toBe('Field notes')
+    expect(email.text).toContain('Field notes\nThe end.')
+    expect(email.html).toContain('<h1>Field <em>notes</em></h1><p>The <strong>end</strong>.</p>')
+    let rss = await (await app.fetch('/rss.xml')).text()
+    expect(rss).toContain('<title>Field notes</title>')
+    expect(rss).toContain('&lt;strong&gt;end&lt;/strong&gt;')
+  })
+
   it('is emailed to each subscriber, as its page shows it, light or dark', async () => {
     await subscribe('ada@example.com', 'grace@example.com')
     let id = 'emailed001'

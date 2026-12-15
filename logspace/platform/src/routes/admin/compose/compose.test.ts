@@ -126,6 +126,30 @@ describe('the composer', () => {
     expect((await app.adminFetch('/admin/posts/nosuchpost/edit')).status).toBe(404)
   })
 
+  it('rejects missing titles, captions and uploads on Markdown posts', async () => {
+    let id = 'composer99'
+    let missing = await save([
+      ['post_id', id],
+      ['markdown', '  \n\nKeep this draft'],
+    ])
+    expect(missing.status).toBe(400)
+    let html = await missing.text()
+    expect(html).toContain('Write a title on the first line.')
+    expect(html).toContain('name="markdown"')
+    expect(html).toContain('Keep this draft')
+    for (let field of [
+      ['caption', 'another'],
+      ['image_uploads', photo('extra.jpg')],
+      ['video', 'clip.mp4'],
+    ] as const) {
+      let response = await save([['post_id', id], ['markdown', 'Title'], [...field]])
+      expect(response.status).toBe(400)
+      expect(await response.text()).toContain('Markdown posts can’t include a caption or media.')
+    }
+    expect(await hasPostFile(id, 'extra.jpg')).toBe(false)
+    expect(await findPost(id)).toBeUndefined()
+  })
+
   it('uploads photos as they’re chosen, renaming ones whose names are taken', async () => {
     let id = 'composer02'
     await media([

@@ -1,6 +1,6 @@
 import type { Html } from '#jsx/jsx-runtime'
 
-import { Caption, PostMedia, PostMeta } from '../../components/post.tsx'
+import { PostText, PostMedia, PostMeta } from '../../components/post.tsx'
 import type { LinkPreview, Post } from '../../data/posts/presentation.ts'
 import { urls } from '../../lib/urls.ts'
 
@@ -23,7 +23,7 @@ export function Feed(props: { items: readonly FeedItem[]; siteUrl: string }): Ht
                 screen readers, which use the timestamp link instead. */}
             <a href={urls.post(post.id)} aria-hidden="true" tabindex="-1" class="post-link" />
             <PostMeta post={post} siteUrl={props.siteUrl} />
-            {post.captionHtml ? <Caption html={post.captionHtml} /> : null}
+            <PostText post={post} feed />
             <PostMedia post={post} preview={preview} priority={index === 0} />
           </article>
         </>

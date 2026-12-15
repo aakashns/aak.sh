@@ -52,6 +52,28 @@ export function Caption(props: { html: string }): Html {
   )
 }
 
+// Measure the actual layout so a short post needs no fade or extra link, even after a resize.
+const CHECK_LENGTH =
+  "el.classList.toggle('clipped', el.firstElementChild.scrollHeight > el.firstElementChild.clientHeight)"
+
+export function PostText({ post, feed }: { post: Post; feed?: boolean }): Html | null {
+  if (post.type !== 'markdown') return post.captionHtml ? <Caption html={post.captionHtml} /> : null
+  let content = (
+    <div class="markdown" data-ignore>
+      {raw(post.html)}
+    </div>
+  )
+  if (!feed) return content
+  return (
+    <div class="excerpt" data-init={CHECK_LENGTH} data-on:resize__window={CHECK_LENGTH}>
+      {content}
+      <a class="show-more" href={urls.post(post.id)}>
+        Show more
+      </a>
+    </div>
+  )
+}
+
 // What goes under the caption: photos, a video, or a link preview.
 export function PostMedia(props: {
   post: Post
@@ -64,6 +86,8 @@ export function PostMedia(props: {
       return <PhotoCarousel id={`photos-${post.id}`} photos={post.photos} priority={priority} />
     case 'video':
       return <VideoPlayer video={post.video} />
+    case 'markdown':
+      return null
     case 'text':
       return preview ? <LinkCard preview={preview} /> : null
   }

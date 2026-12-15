@@ -2,7 +2,7 @@ import type { Html } from '#jsx/jsx-runtime'
 
 import { Button } from '../../components/ui/button.tsx'
 import { renderCaption } from '../../data/posts/caption.ts'
-import { Caption, POST_STYLES, PostMedia, PostMeta } from '../../components/post.tsx'
+import { Caption, PostText, POST_STYLES, PostMedia, PostMeta } from '../../components/post.tsx'
 import { stylesheet } from '../../components/stylesheet.ts'
 import type { LinkPreview, Post } from '../../data/posts/presentation.ts'
 import { urls } from '../../lib/urls.ts'
@@ -21,7 +21,7 @@ export function PostPage(props: {
   return (
     <article class="post-page">
       <PostMeta post={post} siteUrl={siteUrl} />
-      {post.captionHtml ? <Caption html={post.captionHtml} /> : null}
+      <PostText post={post} />
       <PostMedia post={post} preview={preview} priority />
       <BackHome />
     </article>

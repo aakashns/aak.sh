@@ -3,14 +3,14 @@
 import { raw, type Html } from '#jsx/jsx-runtime'
 
 import { DOCUMENT_STYLES } from '../../../components/document.tsx'
-import { Caption, PostMedia } from '../../../components/post.tsx'
+import { PostText, PostMedia } from '../../../components/post.tsx'
 import { stylesheet } from '../../../components/stylesheet.ts'
 import type { NewPostEmail } from '../../../data/posts/commands.ts'
-import { captionText } from '../../../data/posts/caption.ts'
 import { clamp, formatPostDate } from '../../../data/posts/format.ts'
 import {
   FULL_WIDTH_IMAGE_SIZES,
   type Photo,
+  postPlainText,
   summarizePost,
 } from '../../../data/posts/presentation.ts'
 import { urls } from '../../../lib/urls.ts'
@@ -77,7 +77,7 @@ export const newPostEmail: NewPostEmail = (post, site, unsubscribeUrl) => {
                 {post.city ? ` · ${post.city}` : null}
               </p>
             </header>
-            {post.captionHtml ? <Caption html={post.captionHtml} /> : null}
+            <PostText post={post} />
             {post.type === 'photos' ? (
               <div class="photo-list">
                 {post.photos.map((photo) => (
@@ -124,7 +124,7 @@ export const newPostEmail: NewPostEmail = (post, site, unsubscribeUrl) => {
   return {
     subject,
     text:
-      `${post.caption ? captionText(post.caption) : summarizePost(post)}\n\n${postUrl}\n\n` +
+      `${postPlainText(post) || summarizePost(post)}\n\n${postUrl}\n\n` +
       `To unsubscribe: ${unsubscribeUrl}\n` +
       `You’re subscribed to ${site.siteTitle} (${site.siteUrl}).\n`,
     html: `<!DOCTYPE html>${html.value}`,
