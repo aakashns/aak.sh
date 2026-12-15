@@ -3,9 +3,8 @@ setup_monorepos() {
   local login=$1 name visibility
   [[ -n $login ]] || return 0
   step "Set up GitHub monorepos"
-  info "On github.com/$login, rembox can create open-source (public) and closed-source (private). It reuses matching repos and adds AGENTS.md to empty ones."
-  info "Develop in ~/dev. Separate clones in ~/prod track only main for deployments."
-  if ! confirm "Set up both repositories in ~/dev and ~/prod?"; then
+  info "rembox will create two repositories under your GitHub account (github.com/$login) — a public one called open-source and a private one called closed-source — if they don't already exist."
+  if ! confirm "Set up both repositories?"; then
     checklist skip "Skipped GitHub monorepos"
     return
   fi
