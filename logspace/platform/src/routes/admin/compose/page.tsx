@@ -103,7 +103,7 @@ export function ComposePage(props: ComposerProps): Html {
         <ComposerIssues issues={props.issues} />
         <ComposerMedia {...props} />
         <div class="composer-bar">
-          <ComposerTools />
+          <ComposerTools markdown={values.markdown !== undefined} />
           <div class="actions">
             {/* Opens the dialog below with command/commandfor, which needs no JavaScript. */}
             {published ? (
@@ -229,7 +229,13 @@ export function ComposerIssues(props: { issues?: readonly PostIssue[] | undefine
 export function ComposerMedia(props: ComposerProps): Html {
   let { values, post } = props
   return (
-    <div id={COMPOSER_IDS.media} class="composer-media">
+    <div
+      id={COMPOSER_IDS.media}
+      class="composer-media"
+      data-signals={
+        post.type === 'photos' || post.type === 'video' ? '{_hasMedia: true}' : '{_hasMedia: false}'
+      }
+    >
       {post.type === 'photos' ? <PhotoTiles photos={post.photos} files={values.photos} /> : null}
       {post.type === 'video' && values.video ? (
         <VideoTile video={post.video} file={values.video} poster={values.poster} />
@@ -329,22 +335,31 @@ const TOGGLE_MARKDOWN = `$_markdown = !$_markdown; el.form.writing.focus(); queu
 // The buttons that add media. They're the same for every post, so they can always be sent again
 // to empty their file inputs: with a video, the photo button adds its poster, and the video
 // button replaces it. Photos pasted or dropped go through the photo button.
-export function ComposerTools(): Html {
+export function ComposerTools({ markdown = false }: { markdown?: boolean }): Html {
   return (
     <div id={COMPOSER_IDS.tools} class="composer-tools">
-      <MediaPicker label="Add photos" name="image_uploads" accept="image/*" multiple takesDrops>
+      <MediaPicker
+        disabled={markdown}
+        label="Add photos"
+        name="image_uploads"
+        accept="image/*"
+        multiple
+        takesDrops
+      >
         <ImageIcon />
       </MediaPicker>
-      <MediaPicker label="Add a video" name="video_upload" accept="video/*">
+      <MediaPicker disabled={markdown} label="Add a video" name="video_upload" accept="video/*">
         <VideoIcon />
       </MediaPicker>
       <Tooltip label="Markdown">
         <button
           type="button"
-          class="tool-button markdown-button"
+          class="tool-button"
           aria-label="Markdown"
+          aria-pressed={String(markdown)}
+          disabled
           data-attr:aria-pressed="$_markdown ? 'true' : 'false'"
-          data-attr:disabled="$_uploading"
+          data-attr:disabled="$_uploading || $_hasMedia"
           data-on:click={TOGGLE_MARKDOWN}
         >
           <MarkdownIcon />
@@ -363,6 +378,7 @@ function MediaPicker(props: {
   label: string
   name: string
   accept: string
+  disabled: boolean
   multiple?: boolean | undefined
   // Whether files pasted or dropped on the page are added with it.
   takesDrops?: boolean | undefined
@@ -380,6 +396,7 @@ function MediaPicker(props: {
           multiple={multiple}
           aria-label={label}
           class="visually-hidden"
+          disabled={props.disabled}
           data-attr:disabled="$_markdown"
           data-on:change={UPDATE_MEDIA}
           data-indicator:_uploading

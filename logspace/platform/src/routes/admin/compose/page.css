@@ -117,10 +117,7 @@
     text-indent: 2ch;
   }
 
-  :root[data-nonce] .tooltip:has(.markdown-button),
-  .composer:not(:has([name='markdown'])) .title-prefix,
-  .composer:has([name='markdown']) .tooltip:has(input[type='file']),
-  .composer:has(.composer-media input) .tooltip:has(.markdown-button) {
+  .composer-writing:not(:has([name='markdown'])) .title-prefix {
     display: none;
   }
 
@@ -249,6 +246,7 @@
 
   .composer-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem;
 
@@ -279,6 +277,13 @@
 
     &:hover {
       background-color: color-mix(in oklch, var(--link) 12%, transparent);
+    }
+    &:disabled,
+    &:has(:disabled) {
+      background-color: transparent;
+      color: var(--muted-foreground);
+      opacity: 0.65;
+      cursor: default;
     }
     &[aria-pressed='true'] {
       background-color: color-mix(in oklch, var(--link) 16%, transparent);

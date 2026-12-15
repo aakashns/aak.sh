@@ -1,5 +1,7 @@
 # LogSpace
 
+- Make UI state explicit. Keep controls visible and disable unavailable actions.
+
 Two projects, each with its own `package.json`, `bun install`, and rules; run commands from the
 one you're changing.
 

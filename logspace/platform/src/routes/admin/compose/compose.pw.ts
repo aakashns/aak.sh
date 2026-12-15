@@ -110,7 +110,9 @@ test('photos upload as they’re chosen, and one can be taken out', async ({ pag
   await openComposer(page)
   await caption(page, 'Two photos, then one')
   await upload(page, 'Add photos', [photo, secondPhoto])
-  await expect(page.getByRole('button', { name: 'Markdown' })).toBeHidden()
+  const markdown = page.getByRole('button', { name: 'Markdown' })
+  await expect(markdown).toBeVisible()
+  await expect(markdown).toBeDisabled()
   await loadedImages(page, '#composer-media img', 2)
   await loadedImages(page, '#composer-preview .carousel-inline img', 2)
   await page.getByRole('button', { name: 'Remove hike-2.jpg', exact: true }).click()
@@ -191,6 +193,7 @@ test('a video and its poster publish with playable public media', async ({ page 
   await openComposer(page)
   await caption(page, 'Flower video')
   await upload(page, 'Add a video', video)
+  await expect(page.getByRole('button', { name: 'Markdown' })).toBeDisabled()
   await expect(page.locator('#composer-media video')).toHaveAttribute('src', /flower.mp4/)
   await expect(page.locator('#composer-media video')).toHaveAttribute('poster', /poster.jpg/)
   // With a video, the photo button adds its poster.
@@ -272,8 +275,12 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await toggle.click()
   await expect(input).toBeFocused()
   await expect(preview.locator('h1')).toHaveText('Field notes')
-  await expect(page.getByLabel('Add photos')).toBeHidden()
-  await expect(page.getByLabel('Add a video')).toBeHidden()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  for (const label of ['Add photos', 'Add a video']) {
+    const picker = page.getByLabel(label)
+    await expect(picker.locator('..')).toBeVisible()
+    await expect(picker).toBeDisabled()
+  }
   await input.fill('')
   await input.press('Backspace')
   await expect(page.locator('.title-prefix')).toBeVisible()
@@ -281,6 +288,12 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await expect(preview.locator('strong')).toHaveText('short')
   await toggle.click()
   await expect(preview.locator('.caption')).toContainText('A **short** post.')
+  await expect(page.getByLabel('Add photos')).toBeEnabled()
+  await expect(page.getByLabel('Add a video')).toBeEnabled()
+  await upload(page, 'Add photos', photo)
+  await expect(toggle).toBeDisabled()
+  await page.getByRole('button', { name: 'Remove hike-1.jpg' }).click()
+  await expect(toggle).toBeEnabled()
   await toggle.click()
   await expect(preview.locator('strong')).toHaveText('short')
   await publish(page)
@@ -289,6 +302,7 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await expect(page.locator('.excerpt h1')).toHaveText('Field notes')
   await expect(page.getByText('Show more')).toBeHidden()
   await page.goto(url.replace('/posts/', '/admin/posts/') + '/edit')
+  await expect(page.getByLabel('Add photos')).toBeDisabled()
   await expect(input).toHaveValue('Field notes\n\nA **short** post.')
   const draft = 'Field notes\n\n' + 'A paragraph about the walk.\n\n'.repeat(12) + '## The end'
   await input.fill(draft)
@@ -311,4 +325,37 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await expect(page).toHaveURL(url)
   await expect(page.locator('.post-page h2')).toHaveText('The end')
   await expect(page.locator('.excerpt')).toHaveCount(0)
+})
+
+test('pasted Markdown keeps HTML inert in preview, post, feed and editor', async ({ page }) => {
+  await openComposer(page)
+  await page.getByRole('button', { name: 'Markdown' }).click()
+  const draft = [
+    'A **title**',
+    '<script>example()</script>',
+    '<span data-init="example()">Plain text</span>',
+    '![Illustration](https://images.example/picture.jpg)',
+    '[Unsupported](javascript:example()) and [Allowed](https://example.org/)',
+    '</textarea> still writing',
+  ].join('\n\n')
+  const input = page.getByRole('textbox', { name: 'Markdown' })
+  await input.fill(draft)
+  // The fixture also fails the test if the browser tries to load anything off site.
+  const check = async () => {
+    const content = page.locator('.markdown[data-ignore]')
+    await expect(content).toContainText('<script>example()</script>')
+    await expect(content).toContainText('</textarea> still writing')
+    await expect(content.locator('script, [data-init], img')).toHaveCount(0)
+    await expect(content.locator('a')).toHaveCount(1)
+    await expect(content.locator('a')).toHaveAttribute('href', 'https://example.org/')
+  }
+  await check()
+  await publish(page)
+  const url = page.url()
+  await check()
+  await page.goto('/')
+  await check()
+  await page.goto(url.replace('/posts/', '/admin/posts/') + '/edit')
+  await expect(input).toHaveValue(draft)
+  await check()
 })
