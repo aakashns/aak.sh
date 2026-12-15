@@ -4,6 +4,7 @@ import type { Array as Arr } from 'effect'
 import { raw, type Child, type Html } from '#jsx/jsx-runtime'
 
 import { formatPostDate } from '../data/posts/format.ts'
+import { renderMarkdown } from '../data/posts/markdown.ts'
 import {
   FULL_WIDTH_IMAGE_SIZES,
   type LinkPreview,
@@ -52,6 +53,34 @@ export function Caption(props: { html: string }): Html {
   )
 }
 
+// Measure the actual layout so a short post needs no fade or extra link, even after a resize.
+const CHECK_LENGTH =
+  "el.classList.toggle('clipped', el.firstElementChild.scrollHeight > el.firstElementChild.clientHeight)"
+
+export function PostText(props: { post: Post; siteUrl: string; feed?: boolean }): Html | null {
+  let { post, siteUrl, feed } = props
+  if (post.type !== 'markdown') return post.captionHtml ? <Caption html={post.captionHtml} /> : null
+  let content = (
+    <div class="markdown" data-ignore>
+      {raw(renderMarkdown(post.markdown, siteUrl + urls.post(post.id)))}
+    </div>
+  )
+  if (!feed) return content
+  return (
+    <div
+      class="excerpt"
+      data-init={CHECK_LENGTH}
+      data-on:resize__window={CHECK_LENGTH}
+      data-on:focusout={CHECK_LENGTH}
+    >
+      {content}
+      <a class="show-more" href={urls.post(post.id)}>
+        Show more
+      </a>
+    </div>
+  )
+}
+
 // What goes under the caption: photos, a video, or a link preview.
 export function PostMedia(props: {
   post: Post
@@ -64,6 +93,8 @@ export function PostMedia(props: {
       return <PhotoCarousel id={`photos-${post.id}`} photos={post.photos} priority={priority} />
     case 'video':
       return <VideoPlayer video={post.video} />
+    case 'markdown':
+      return null
     case 'text':
       return preview ? <LinkCard preview={preview} /> : null
   }

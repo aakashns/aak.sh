@@ -3,8 +3,9 @@
 import { Array as Arr, Result, Schema } from 'effect'
 
 import { toIssues, type Issue } from '../../lib/issues.ts'
+import { hasMarkdownTitle } from './markdown.ts'
 
-export const POST_TYPES = ['text', 'photos', 'video'] as const
+export const POST_TYPES = ['text', 'markdown', 'photos', 'video'] as const
 export type PostType = (typeof POST_TYPES)[number]
 
 // A problem with a post. `field` is the path to the value, like "photos.0.file".
@@ -109,6 +110,13 @@ const TextPost = Schema.Struct({
   ),
 })
 
+const MarkdownPost = Schema.Struct({
+  ...basePost,
+  type: Schema.Literal('markdown'),
+  caption: Schema.optionalKey(Schema.Never),
+  markdown: Schema.String.check(valid(hasMarkdownTitle, 'Write a title on the first line.')),
+})
+
 const PhotosPost = Schema.Struct({
   ...basePost,
   type: Schema.Literal('photos'),
@@ -131,11 +139,11 @@ const VideoPost = Schema.Struct({
 
 // A valid post, as it's stored: its media are named by their files.
 export type PostRecord = typeof PostRecord.Type
-export const PostRecord = Schema.Union([TextPost, PhotosPost, VideoPost])
+export const PostRecord = Schema.Union([TextPost, MarkdownPost, PhotosPost, VideoPost])
 
 // The type is checked first, so a post of no known type gets one issue about it, rather than one
 // for each type it might have been. The union then checks only the fields of the post's type.
-const TYPE_MESSAGE = 'Expected text, photos, or video'
+const TYPE_MESSAGE = 'Expected text, markdown, photos, or video'
 const decodeType = Schema.decodeUnknownResult(
   Schema.Struct({
     type: Schema.Literals(POST_TYPES)
@@ -161,6 +169,7 @@ export function getPostFileNames(post: PostRecord): string[] {
     case 'video':
       return post.video.poster ? [post.video.file, post.video.poster] : [post.video.file]
     case 'text':
+    case 'markdown':
       return []
   }
 }

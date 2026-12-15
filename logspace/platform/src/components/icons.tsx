@@ -10,6 +10,20 @@ type IconProps = {
 
 const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5' }
 
+export function MarkdownIcon(): Html {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="1.5" y="5" width="21" height="14" rx="2" {...stroke} />
+      <path
+        d="M5 15V9l3 4 3-4v6m6-6v6m-2.5-2.5L17 15l2.5-2.5"
+        {...stroke}
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  )
+}
+
 // A dot with two arcs spreading from it.
 export function RssIcon(): Html {
   return (

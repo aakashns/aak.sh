@@ -6,6 +6,7 @@ import { getImageSources, getSrcset, type ImageInfo } from '../../lib/image-widt
 import { negotiatedImageUrl, urls } from '../../lib/urls.ts'
 import { captionText, renderCaption } from './caption.ts'
 import { clamp } from './format.ts'
+import { markdownText } from './markdown.ts'
 import type { PhotoRecord, PostRecord } from './post.ts'
 
 // The `sizes` of a photo shown across the content column (36rem wide inside its padding, see
@@ -14,7 +15,7 @@ import type { PhotoRecord, PostRecord } from './post.ts'
 export const FULL_WIDTH_IMAGE_SIZES = '(min-width: 38rem) 36rem, calc(100vw - 2rem)'
 export const HALF_WIDTH_IMAGE_SIZES = '(min-width: 38rem) 18rem, calc(50vw - 1rem)'
 
-export type Post = TextPost | PhotosPost | VideoPost
+export type Post = TextPost | MarkdownPost | PhotosPost | VideoPost
 
 interface BasePost {
   readonly id: string
@@ -31,6 +32,11 @@ interface BasePost {
 export interface TextPost extends BasePost {
   readonly type: 'text'
   readonly caption: string
+}
+
+export interface MarkdownPost extends BasePost {
+  readonly type: 'markdown'
+  readonly markdown: string
 }
 
 export interface PhotosPost extends BasePost {
@@ -107,6 +113,8 @@ export function toPost(
   }
 
   switch (post.type) {
+    case 'markdown':
+      return post
     case 'text':
       return { ...base, type: 'text', caption: post.caption }
     case 'photos':
@@ -191,11 +199,16 @@ interface MetaImage {
   readonly height?: number | undefined
 }
 
-// What the post's page tells search engines and link previews: the start of the caption, and the
+export function postPlainText(post: Post): string {
+  if (post.type === 'markdown') return markdownText(post.markdown)
+  return post.caption ? captionText(post.caption) : ''
+}
+
+// What the post's page tells search engines and link previews: the start of the post, and the
 // first photo or the video's poster.
 export function getPostMeta(post: Post): PageMeta {
-  let text = post.caption ? captionText(post.caption) : ''
-  let [firstLine = ''] = text.split('\n')
+  let text = postPlainText(post)
+  let [firstLine = ''] = text.split('\n', 1)
   return {
     path: urls.post(post.id),
     title: clamp(firstLine, 60) || 'Post',
@@ -224,13 +237,14 @@ export function getPriorityImage(post: Post): PreloadImage | undefined {
     case 'video':
       return post.video.poster ? { href: post.video.poster } : undefined
     case 'text':
+    case 'markdown':
       return undefined
   }
 }
 
-// One line describing a post, for the admin's list: the caption's first line, else its media.
-export function summarizePost(post: Post): string {
-  let firstLine = post.caption ? captionText(post.caption).split('\n')[0] : ''
+// One line describing a post, for the admin's list: the first line, else its media.
+export function summarizePost(post: Post, text = postPlainText(post)): string {
+  let firstLine = text.split('\n', 1)[0]
   if (firstLine) return firstLine
   if (post.type === 'photos') {
     return post.photos.length === 1 ? '1 photo' : `${post.photos.length} photos`

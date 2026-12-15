@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { captionText, getFirstLink, renderCaption } from './caption.ts'
 import { formatPostDate } from './format.ts'
+import { renderMarkdown } from './markdown.ts'
 import { isUploadableFileName, parsePostRecord, type PostRecord } from './post.ts'
 import { getPostMeta, toPost } from './presentation.ts'
 import { fromPostRow, toPostRow } from './rows.ts'
@@ -67,6 +68,35 @@ describe('parsePostRecord', () => {
     }
   })
 
+  it('stores Markdown separately from literal captions in text rows', () => {
+    let markdown = '# A **title**\n\nSome *writing*.'
+    let post = { id: ID, date: DATE, type: 'markdown', markdown } satisfies PostRecord
+    let row = toPostRow(post)
+    expect(row).toMatchObject({
+      type: 'text',
+      caption: null,
+      details: JSON.stringify({ markdown }),
+    })
+    expect(fromPostRow(row)).toEqual(post)
+    expect(getPostMeta(toPost(post))).toMatchObject({
+      title: 'A title',
+      description: 'A title Some writing.',
+    })
+    expect(toPost(fromPostRow(toPostRow({ ...text, caption: markdown }))).captionHtml).toContain(
+      '# A **title**',
+    )
+    expect(issues({ ...post, caption: 'extra' })[0]?.field).toBe('caption')
+    for (let source of [
+      'No heading',
+      '#   \n\nBody',
+      '# ###',
+      '# ![](image.jpg)',
+      '# ![][logo]\n\n[logo]: /img.png\n\nBody',
+    ]) {
+      expect(issues({ ...post, markdown: source })[0]?.field).toBe('markdown')
+    }
+  })
+
   it('throws, naming the post and field, for a stored post that’s wrong', () => {
     let row = { ...toPostRow(text), date: 'yesterday' }
     expect(() => fromPostRow(row)).toThrow(`post "${ID}", date: Expected a UTC date`)
@@ -80,6 +110,46 @@ describe('isUploadableFileName', () => {
     for (let name of ['a.svg', 'b.html', 'c.txt', 'noextension', '.hidden.jpg', 'a/b.jpg']) {
       expect([name, isUploadableFileName(name)]).toEqual([name, false])
     }
+  })
+})
+
+describe('Markdown', () => {
+  const postUrl = 'https://example.com/posts/markdown01'
+
+  it('keeps explicit breaks in prose and literal newlines in code', () => {
+    let html = renderMarkdown('First  \nSecond\\\nThird\n\n~~~\ncode\nmore\n~~~', postUrl)
+    expect(html).toContain('<p>First<br>Second<br>Third</p>')
+    expect(html).toContain('<pre><code>code&#10;more&#10;</code></pre>')
+  })
+
+  it('resolves relative links from the post URL', () => {
+    let html = renderMarkdown('[one](/about) [two](earlier) [three](#end)', postUrl)
+    expect(html).toContain('href="https://example.com/about"')
+    expect(html).toContain('href="https://example.com/posts/earlier"')
+    expect(html).toContain('href="https://example.com/posts/markdown01#end"')
+  })
+
+  it('formats writing, escapes HTML and omits images and unsafe links', () => {
+    let html = renderMarkdown(
+      [
+        '# Notes',
+        '## Today',
+        '- **one**\n- *two*',
+        '> Three',
+        '~~~html\n<b>\n~~~',
+        '<script>bad()</script>',
+        '![alt](https://example.org/a.png)',
+        '[bad](javascript:alert(1)) [data](data:text/html,bad) [safe](https://example.org/?x=1&y=2)',
+      ].join('\n\n'),
+      postUrl,
+    )
+    expect(html).toContain('<h1>Notes</h1><h2>Today</h2>')
+    expect(html).toContain('<ul><li><strong>one</strong></li><li><em>two</em></li></ul>')
+    expect(html).toContain('<blockquote><p>Three</p></blockquote>')
+    expect(html).toContain('<pre><code>&lt;b&gt;')
+    expect(html).toContain('&lt;script&gt;')
+    expect(html).toContain('href="https://example.org/?x=1&amp;y=2"')
+    expect(html).not.toMatch(/<script|<img|javascript:|data:text/)
   })
 })
 

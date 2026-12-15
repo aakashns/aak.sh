@@ -98,7 +98,31 @@
     display: contents;
   }
 
+  .composer-writing {
+    position: relative;
+    line-height: 1.6;
+  }
+
+  .title-prefix {
+    position: absolute;
+    color: var(--link);
+    font-family: var(--font-mono);
+    pointer-events: none;
+    user-select: none;
+    white-space: pre;
+  }
+
+  .composer-text[name='markdown'] {
+    font-family: var(--font-mono);
+    text-indent: 2ch;
+  }
+
+  .composer-writing:not(:has([name='markdown'])) .title-prefix {
+    display: none;
+  }
+
   .composer-text {
+    display: block;
     width: 100%;
     min-height: calc(3lh);
     padding: 0;
@@ -222,6 +246,7 @@
 
   .composer-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem;
 
@@ -253,6 +278,17 @@
     &:hover {
       background-color: color-mix(in oklch, var(--link) 12%, transparent);
     }
+    &:disabled,
+    &:has(:disabled) {
+      background-color: transparent;
+      color: var(--muted-foreground);
+      opacity: 0.65;
+      cursor: default;
+    }
+    &[aria-pressed='true'] {
+      background-color: color-mix(in oklch, var(--link) 16%, transparent);
+    }
+    &:focus-visible,
     &:has(:focus-visible) {
       outline: 2px solid var(--ring);
       outline-offset: 2px;
@@ -314,7 +350,7 @@
     flex-direction: column;
     gap: 0.75rem;
 
-    & h2 {
+    & > h2 {
       font-size: 1.25rem;
       font-weight: 600;
       line-height: 1.3;

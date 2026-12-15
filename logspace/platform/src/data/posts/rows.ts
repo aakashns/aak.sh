@@ -1,5 +1,5 @@
 // How a post is stored in the `posts` table (see db/migrations). The fields every post has get
-// their own columns; its photos or video is JSON in `details`.
+// their own columns; its Markdown, photos or video are JSON in `details`.
 import { Result, Schema } from 'effect'
 
 import { parsePostRecord, type PostRecord } from './post.ts'
@@ -16,7 +16,12 @@ export interface PostRow {
 // The columns that store a post (the timestamps are left to the database).
 export function toPostRow(post: PostRecord): PostRow {
   let { id, type, date, city = null, caption = null } = post
+  // Both kinds of writing use the existing text rows. A caption is always plain text.
   let details = {}
+  if (post.type === 'markdown') {
+    type = 'text'
+    details = { markdown: post.markdown }
+  }
   if (post.type === 'photos') details = { photos: post.photos }
   if (post.type === 'video') details = { video: post.video }
   return { id, type, date, city, caption, details: JSON.stringify(details) }
@@ -29,10 +34,10 @@ export function fromPostRow({ id, type, date, city, caption, details }: PostRow)
     Result.mapError(() => [{ field: 'details', message: 'Expected a JSON object' }]),
     Result.flatMap((stored) =>
       parsePostRecord({
-        id,
-        type,
-        date,
         ...stored,
+        id,
+        type: type === 'text' && 'markdown' in stored ? 'markdown' : type,
+        date,
         ...(city !== null && { city }),
         ...(caption !== null && { caption }),
       }),

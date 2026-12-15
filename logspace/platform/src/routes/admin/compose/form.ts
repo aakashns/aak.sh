@@ -1,4 +1,4 @@
-// What the composer submits, for a new post or an edit: a caption, and photos or a video (with
+// What the composer submits, for a new post or an edit: Markdown, or a caption and media (with
 // an optional poster). The post's type follows from its media, and a new photo's alt text is its
 // file name. Media is uploaded as it's chosen, so each submission lists what was added before (in
 // hidden fields) and any files chosen with it. Nothing else is saved until it's posted. The form
@@ -17,6 +17,7 @@ export interface ComposeValues {
   readonly id: string
   // As typed.
   readonly caption: string
+  readonly markdown?: string
   readonly photos: readonly string[]
   readonly video?: string | undefined
   readonly poster?: string | undefined
@@ -35,6 +36,7 @@ export function composeValues(post: PostRecord): ComposeValues {
   return {
     id: post.id,
     caption: post.caption ?? '',
+    ...(post.type === 'markdown' && { markdown: post.markdown.slice(2) }),
     photos: post.type === 'photos' ? post.photos.map((photo) => photo.file) : [],
     video: post.type === 'video' ? post.video.file : undefined,
     poster: post.type === 'video' ? post.video.poster : undefined,
@@ -74,6 +76,19 @@ export function readComposeForm(
   let [poster] = video ? fileNames('poster') : []
   let issues: PostIssue[] = []
   let uploads: ComposeForm['uploads'] = []
+  if (formData.has('markdown')) {
+    if (
+      text('caption') ||
+      photos.length ||
+      video ||
+      text('poster') ||
+      chosen('image_uploads').length ||
+      chosen('video_upload').length
+    ) {
+      issues.push({ message: 'Markdown posts can’t include a caption or media.' })
+    }
+    return { values: { id, caption: '', markdown: text('markdown'), photos: [] }, uploads, issues }
+  }
   let taken = new Set([...stored, ...photos, video, poster])
   let upload = (value: FormDataEntryValue, type: 'image' | 'video') => {
     if (!(value instanceof File)) return undefined
@@ -142,7 +157,9 @@ export function composePost(
     id,
     date: published?.date ?? date,
     ...(city !== undefined && { city }),
-    ...(caption && { caption }),
+  }
+  if (values.markdown !== undefined) {
+    return { ...base, type: 'markdown', markdown: '# ' + values.markdown }
   }
   if (video) {
     let { width, height } =
@@ -150,6 +167,7 @@ export function composePost(
     return {
       ...base,
       type: 'video',
+      ...(caption && { caption }),
       video: {
         file: video,
         ...(poster && { poster }),
@@ -165,6 +183,7 @@ export function composePost(
     return {
       ...base,
       type: 'photos',
+      ...(caption && { caption }),
       photos: Arr.map(photos, (file) => ({ file, alt: alts.get(file) ?? file })),
     }
   }

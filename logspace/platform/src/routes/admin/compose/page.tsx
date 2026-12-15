@@ -1,6 +1,6 @@
-// The composer, where posts are written and edited: a caption, photos or a video added with the
-// toolbar's buttons, or photos pasted or dropped anywhere on the page (uploaded as they're added), and below, the post as it'll look, which follows
-// along as you write. Nothing is saved until it's posted: closing the page loses it.
+// The composer uses one input for a plain caption or a Markdown post. With a caption you can
+// attach photos or a video, or paste or drop photos anywhere on the page. Below the toolbar,
+// the preview follows along as you write. Nothing is saved until it's posted: closing the page loses it.
 //
 // Datastar runs it with one-line attributes, like the buttons in ../controls.tsx. The parts the
 // server re-renders have ids: the issues, media, and toolbar, which it replaces whole (so the
@@ -20,8 +20,8 @@ import type { Array as Arr } from 'effect'
 import type { Child, Html } from '#jsx/jsx-runtime'
 
 import { Tooltip } from '../../../components/controls.tsx'
-import { CloseIcon, ImageIcon, VideoIcon } from '../../../components/icons.tsx'
-import { Caption, LinkCard, POST_STYLES, PostMedia, PostMeta } from '../../../components/post.tsx'
+import { CloseIcon, ImageIcon, MarkdownIcon, VideoIcon } from '../../../components/icons.tsx'
+import { PostText, LinkCard, POST_STYLES, PostMedia, PostMeta } from '../../../components/post.tsx'
 import { stylesheet } from '../../../components/stylesheet.ts'
 import { Button } from '../../../components/ui/button.tsx'
 import {
@@ -37,6 +37,7 @@ import {
   type LinkPreview,
   type Photo,
   type Post,
+  postPlainText,
   type Video,
 } from '../../../data/posts/presentation.ts'
 import { urls } from '../../../lib/urls.ts'
@@ -73,7 +74,7 @@ const LOAD_LINK_CARD = `@get(el.dataset.src, {requestCancellation: 'cleanup'})`
 // unless something is uploading. Text pasted or dropped has no files, so it's left alone, but a
 // file dropped is kept from opening in the tab.
 const ADD_FILES = (from: string) =>
-  `!$_uploading && (el.files = ${from}.files).length && ${UPDATE_MEDIA}`
+  `!$_markdown && !$_uploading && (el.files = ${from}.files).length && ${UPDATE_MEDIA}`
 const DRAGGING_FILES = `evt.dataTransfer.types.includes('Files')`
 const ACCEPT_FILES = `${DRAGGING_FILES} && evt.preventDefault()`
 const DROP_HANDLERS = {
@@ -84,6 +85,7 @@ const DROP_HANDLERS = {
 
 export function ComposePage(props: ComposerProps): Html {
   let { values, published } = props
+  let markdown = values.markdown !== undefined
   return (
     <section class="admin-page">
       <div class="admin-heading">
@@ -96,13 +98,14 @@ export function ComposePage(props: ComposerProps): Html {
         action={urls.admin.savePost()}
         enctype="multipart/form-data"
         class="composer"
+        data-signals={`{_markdown: ${markdown}}`}
       >
         <input type="hidden" name="post_id" value={values.id} />
-        <CaptionInput value={values.caption} />
+        <WritingInput values={values} />
         <ComposerIssues issues={props.issues} />
         <ComposerMedia {...props} />
         <div class="composer-bar">
-          <ComposerTools />
+          <ComposerTools markdown={markdown} />
           <div class="actions">
             {/* Opens the dialog below with command/commandfor, which needs no JavaScript. */}
             {published ? (
@@ -145,7 +148,7 @@ function DropOverlay(): Html {
       aria-hidden="true"
       class="drop-overlay"
       data-attr:hidden="!$_dragging"
-      data-on:dragenter__window={`!$_uploading && ${DRAGGING_FILES} && ($_dragging = true)`}
+      data-on:dragenter__window={`!$_markdown && !$_uploading && ${DRAGGING_FILES} && ($_dragging = true)`}
       data-on:dragleave="$_dragging = false"
       data-on:drop__window="$_dragging = false"
     >
@@ -179,21 +182,30 @@ function CloseButton(props: { published: boolean }): Html {
 // Grows with what's typed (see .composer-text), like X's. While typing, the preview follows at
 // most every 100 ms, and once more after the last keystroke; a newer preview cancels one still on
 // its way. A modifier's dot can't be in a JSX attribute's name, so the handler is spread in.
-function CaptionInput(props: { value: string }): Html {
+function WritingInput({ values }: { values: ComposeValues }): Html {
+  let markdown = values.markdown !== undefined
   return (
-    // A textarea drops a newline right after its start tag, so one goes there, and a value that
-    // starts with a newline keeps it.
-    <textarea
-      name="caption"
-      rows={3}
-      aria-label="Caption"
-      placeholder="What’s happening?"
-      autofocus
-      class="composer-text"
-      {...{ 'data-on:input__throttle.100ms.trailing': `$_uploading || ${PREVIEW}` }}
-    >
-      {`\n${props.value}`}
-    </textarea>
+    <div class="composer-writing">
+      {/* Outside the editable value, so even Select All and Delete leave the H1 marker. */}
+      <span class="title-prefix" aria-hidden="true">
+        #{' '}
+      </span>
+      <textarea
+        id="writing"
+        name={markdown ? 'markdown' : 'caption'}
+        data-attr:name="$_markdown ? 'markdown' : 'caption'"
+        rows={3}
+        aria-label={markdown ? 'Markdown' : 'Caption'}
+        data-attr:aria-label="$_markdown ? 'Markdown' : 'Caption'"
+        placeholder={markdown ? 'Title' : 'What’s happening?'}
+        data-attr:placeholder="$_markdown ? 'Title' : 'What’s happening?'"
+        autofocus
+        class="composer-text"
+        {...{ 'data-on:input__throttle.100ms.trailing': `$_uploading || ${PREVIEW}` }}
+      >
+        {`\n${values.markdown ?? values.caption}`}
+      </textarea>
+    </div>
   )
 }
 
@@ -219,7 +231,11 @@ export function ComposerIssues(props: { issues?: readonly PostIssue[] | undefine
 export function ComposerMedia(props: ComposerProps): Html {
   let { values, post } = props
   return (
-    <div id={COMPOSER_IDS.media} class="composer-media">
+    <div
+      id={COMPOSER_IDS.media}
+      class="composer-media"
+      data-signals={`{_hasMedia: ${post.type === 'photos' || post.type === 'video'}}`}
+    >
       {post.type === 'photos' ? <PhotoTiles photos={post.photos} files={values.photos} /> : null}
       {post.type === 'video' && values.video ? (
         <VideoTile video={post.video} file={values.video} poster={values.poster} />
@@ -312,18 +328,43 @@ function RemoveButton(props: { file: string; label: string; text?: boolean | und
   )
 }
 
+// Let Datastar update the field name before previewing. Dispatching input on the same field
+// as typing cancels a pending preview of the old format.
+const TOGGLE_MARKDOWN = `$_markdown = !$_markdown; el.form.writing.focus(); queueMicrotask(() => el.form.writing.dispatchEvent(new Event('input')))`
+
 // The buttons that add media. They're the same for every post, so they can always be sent again
 // to empty their file inputs: with a video, the photo button adds its poster, and the video
 // button replaces it. Photos pasted or dropped go through the photo button.
-export function ComposerTools(): Html {
+export function ComposerTools({ markdown = false }: { markdown?: boolean }): Html {
   return (
     <div id={COMPOSER_IDS.tools} class="composer-tools">
-      <MediaPicker label="Add photos" name="image_uploads" accept="image/*" multiple takesDrops>
+      <MediaPicker
+        disabled={markdown}
+        label="Add photos"
+        name="image_uploads"
+        accept="image/*"
+        multiple
+        takesDrops
+      >
         <ImageIcon />
       </MediaPicker>
-      <MediaPicker label="Add a video" name="video_upload" accept="video/*">
+      <MediaPicker disabled={markdown} label="Add a video" name="video_upload" accept="video/*">
         <VideoIcon />
       </MediaPicker>
+      <Tooltip label="Markdown">
+        <button
+          type="button"
+          class="tool-button"
+          aria-label="Markdown"
+          aria-pressed={String(markdown)}
+          disabled
+          data-attr:aria-pressed="$_markdown ? 'true' : 'false'"
+          data-attr:disabled="$_uploading || $_hasMedia"
+          data-on:click={TOGGLE_MARKDOWN}
+        >
+          <MarkdownIcon />
+        </button>
+      </Tooltip>
       <span role="status" hidden class="uploading muted" data-attr:hidden="!$_uploading">
         <span class="spinner" aria-hidden="true" />
         Uploading…
@@ -337,6 +378,7 @@ function MediaPicker(props: {
   label: string
   name: string
   accept: string
+  disabled: boolean
   multiple?: boolean | undefined
   // Whether files pasted or dropped on the page are added with it.
   takesDrops?: boolean | undefined
@@ -354,6 +396,8 @@ function MediaPicker(props: {
           multiple={multiple}
           aria-label={label}
           class="visually-hidden"
+          disabled={props.disabled}
+          data-attr:disabled="$_markdown"
           data-on:change={UPDATE_MEDIA}
           data-indicator:_uploading
           {...(takesDrops ? DROP_HANDLERS : {})}
@@ -366,13 +410,13 @@ function MediaPicker(props: {
 // The post as the feed will show it.
 export function ComposerPreview(props: ComposerProps): Html {
   let { post, linkPreview, linkCardId, siteUrl } = props
-  if (post.type === 'text' && !post.captionHtml) {
+  if ((post.type === 'text' || post.type === 'markdown') && !postPlainText(post).trim()) {
     return <p class="muted composer-empty">Your post shows here as you write it.</p>
   }
   return (
     <article class="feed-post">
       <PostMeta post={post} siteUrl={siteUrl} />
-      {post.captionHtml ? <Caption html={post.captionHtml} /> : null}
+      <PostText post={post} siteUrl={siteUrl} />
       {linkPreview && linkCardId ? (
         <LoadingLinkCard id={linkCardId} preview={linkPreview} />
       ) : (
