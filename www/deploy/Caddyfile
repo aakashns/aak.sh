@@ -50,6 +50,10 @@ http://deaddict.aak.sh {
 	import static deaddict
 }
 
+http://donot.aak.sh {
+	import static donot
+}
+
 http://dui.aak.sh {
 	header /install.sh Cache-Control "no-cache, no-transform"
 	import site

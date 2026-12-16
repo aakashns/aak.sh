@@ -20,7 +20,7 @@ check_file() {
 }
 
 check_file aak.sh / www/site/public/index.html
-for project in collager deaddict mailmenu modeltrack rembox screentimer writui; do
+for project in collager deaddict donot mailmenu modeltrack rembox screentimer writui; do
   check_file "$project.aak.sh" / "$project/site/public/index.html"
 done
 check_file logspace.aak.sh / logspace/site/dist/index.html
