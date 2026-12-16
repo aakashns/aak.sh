@@ -1,6 +1,6 @@
 # Deaddict
 
-Block YouTube or hide individual distractions like Shorts, recommendations and the home feed.
+Block YouTube, Hacker News or Lobsters in Chrome, or hide individual distractions.
 
 [Add to Chrome](https://chromewebstore.google.com/detail/deaddict/pebkiaddpejebocpdmbajdadpmegoohp) · [Website](https://deaddict.aak.sh/)
 
@@ -9,12 +9,23 @@ Block YouTube or hide individual distractions like Shorts, recommendations and t
 1. Clone this repository or download and extract `deaddict.zip` from a [Deaddict release](https://github.com/aakashns/aak.sh/releases?q=deaddict).
 2. Open `chrome://extensions` and enable **Developer mode** in the top right.
 3. Click **Load unpacked** and select the folder containing `manifest.json`. For the ZIP, choose the extracted folder. For the repository, choose `deaddict/extension`.
-4. Pin Deaddict from Chrome’s Extensions menu. Deaddict attaches to open YouTube tabs automatically.
-5. Click the Deaddict icon. Red switches show what’s blocked or hidden. Changes apply immediately.
+4. Pin Deaddict from Chrome’s Extensions menu. Deaddict attaches to open tabs on all three sites automatically.
+5. Click the Deaddict icon. Select a site to change its controls. Red switches are on. Changes apply immediately.
 
 To update, replace the files in the same folder, click **Reload** on Deaddict’s card in `chrome://extensions`. When upgrading from 0.1.0, refresh existing YouTube tabs once to clear old styles.
 
-With Playwright and its Chromium browser installed, run `node --test deaddict/test-extension.cjs` from the repository root. The test uses a temporary browser profile and local YouTube fixtures.
+With Playwright and its Chromium browser installed, run `node --test deaddict/test-extension.cjs` from the repository root. The test uses a temporary browser profile and local fixtures for all three sites.
+
+## Hacker News and Lobsters
+
+Open the popup on [Hacker News](https://news.ycombinator.com/) or [Lobsters](https://lobste.rs/) to see that site’s switches. You can also select either site from any tab. Each site starts with all four switches off.
+
+- **Block Hacker News** or **Block Lobsters** replaces the site in open and new tabs. Unblocking restores the original pages and switches.
+- **Hide Comments** hides discussion links, comment feeds, threads and reply forms. Story links and post text remain available.
+- **Hide Points** or **Hide Upvote Counts** hides scores while keeping the vote arrows.
+- **Show Timer** shows today’s time in red at the top left. It counts only while the page is visible and focused with the timer on. The total carries across tabs and page loads for that site and starts over at local midnight.
+
+**Restore Defaults** only affects switches on the selected site.
 
 ## YouTube
 
@@ -24,9 +35,9 @@ You can also hide the subscriptions feed, notification bell, search suggestions,
 
 Turn on **Block YouTube** to stop playback and replace YouTube in open and new tabs with a black screen that says “YouTube is blocked”. The other controls are disabled until you turn it off. Turning it off reopens the original URLs with your previous selections.
 
-This version targets desktop www.youtube.com. It hides page elements and leaves YouTube’s autoplay setting alone. YouTube layout experiments can affect individual controls.
+The YouTube controls target desktop www.youtube.com. It hides page elements and leaves YouTube’s autoplay setting alone. YouTube layout experiments can affect individual controls.
 
-Settings stay in Chrome’s local extension storage. No account, analytics, external services, or build step.
+Settings and the latest daily total for each enabled timer stay in Chrome’s local extension storage. No account, analytics, external services, or build step.
 
 ## Website and releases
 

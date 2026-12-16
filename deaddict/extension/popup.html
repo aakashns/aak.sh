@@ -4,12 +4,16 @@
 <title>Deaddict</title>
 <link rel="stylesheet" href="popup.css">
 <header><img src="icon.png" width="30" alt="">Deaddict</header>
-<nav><button aria-current="page"><svg width="21" height="16" viewBox="0 0 21 16" aria-hidden="true"><rect y="1" width="21" height="14" rx="4" fill="white"/><path d="M8.5 5v6l5-3z" fill="black"/></svg>YouTube</button></nav>
+<nav aria-label="Sites">
+  <button data-host="www.youtube.com"><svg width="21" height="16" viewBox="0 0 21 16" aria-hidden="true"><rect y="1" width="21" height="14" rx="4" fill="white"/><path d="M8.5 5v6l5-3z" fill="black"/></svg>YouTube</button>
+  <button data-host="news.ycombinator.com">Hacker News</button>
+  <button data-host="lobste.rs">Lobsters</button>
+</nav>
 <main>
-  <label>Block YouTube<input type="checkbox" role="switch" id="blocked"></label>
+  <label><span id="block-label"></span><input type="checkbox" role="switch" id="blocked"></label>
   <fieldset></fieldset>
 </main>
 <footer><span aria-live="polite"></span><button id="reset">Restore Defaults</button></footer>
-<script src="youtube.js"></script>
+<script src="sites.js"></script>
 <script src="popup.js"></script>
 </html>
