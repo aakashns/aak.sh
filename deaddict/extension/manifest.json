@@ -1,14 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Deaddict",
-  "version": "0.1.6",
-  "description": "Hide YouTube Shorts, the home feed, recommendations and more. Choose what stays visible with nine switches.",
+  "version": "0.1.7",
+  "description": "Block YouTube or hide distractions like Shorts, the home feed and recommended videos.",
   "homepage_url": "https://deaddict.aak.sh/",
   "permissions": ["storage", "scripting"],
   "host_permissions": ["https://www.youtube.com/*"],
   "background": {"service_worker": "background.js"},
   "icons": {"128": "icon.png"},
   "action": {"default_popup": "popup.html"},
+  "web_accessible_resources": [{
+    "resources": ["blocked.html"],
+    "matches": ["https://www.youtube.com/*"]
+  }],
   "content_scripts": [{
     "matches": ["https://www.youtube.com/*"],
     "js": ["youtube.js", "content.js"],

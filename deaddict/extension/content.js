@@ -7,17 +7,20 @@ if (!globalThis.deaddictAttached) {
   const settings = { ...defaults };
 
   function guardShorts() {
-    if (settings.active && settings.shorts && /^\/shorts(\/|$)/.test(location.pathname)) {
+    if (!settings.blocked && settings.shorts && /^\/shorts(\/|$)/.test(location.pathname)) {
       location.replace("/");
     }
   }
 
   function apply() {
-    style.textContent = settings.active
-      ? features.filter(([id]) => settings[id])
-          .map(([, , , selectors]) => `${selectors} { display: none !important; }`)
-          .join("\n")
-      : "";
+    if (settings.blocked) {
+      // Unload the player so playback and keyboard shortcuts stop too.
+      location.replace(chrome.runtime.getURL("blocked.html") + "#" + location.href);
+      return;
+    }
+    style.textContent = features.filter(([id]) => settings[id])
+      .map(([, , , selectors]) => `${selectors} { display: none !important; }`)
+      .join("\n");
     if (!style.isConnected) document.documentElement.append(style);
     guardShorts();
   }

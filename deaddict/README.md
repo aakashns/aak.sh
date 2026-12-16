@@ -1,6 +1,6 @@
 # Deaddict
 
-Hide YouTube Shorts, recommendations and the home feed. Choose what stays visible with nine switches.
+Block YouTube or hide individual distractions like Shorts, recommendations and the home feed.
 
 [Add to Chrome](https://chromewebstore.google.com/detail/deaddict/pebkiaddpejebocpdmbajdadpmegoohp) · [Website](https://deaddict.aak.sh/)
 
@@ -10,15 +10,19 @@ Hide YouTube Shorts, recommendations and the home feed. Choose what stays visibl
 2. Open `chrome://extensions` and enable **Developer mode** in the top right.
 3. Click **Load unpacked** and select the folder containing `manifest.json`. For the ZIP, choose the extracted folder. For the repository, choose `deaddict/extension`.
 4. Pin Deaddict from Chrome’s Extensions menu. Deaddict attaches to open YouTube tabs automatically.
-5. Click the Deaddict icon. A white switch means that feature is hidden. Changes apply immediately.
+5. Click the Deaddict icon. Red switches show what’s blocked or hidden. Changes apply immediately.
 
 To update, replace the files in the same folder, click **Reload** on Deaddict’s card in `chrome://extensions`. When upgrading from 0.1.0, refresh existing YouTube tabs once to clear old styles.
+
+With Playwright and its Chromium browser installed, run `node --test deaddict/test-extension.cjs` from the repository root. The test uses a temporary browser profile and local YouTube fixtures.
 
 ## YouTube
 
 By default, Deaddict hides the home feed, Shorts, recommended videos beside the player, and end screen suggestions. Opening a Shorts link sends you to YouTube Home. Search and regular video links still work.
 
-You can also hide the subscriptions feed, notification bell, search suggestions, comments, and live chat. **Pause** shows everything until you resume. **Restore defaults** resets all switches and resumes blocking.
+You can also hide the subscriptions feed, notification bell, search suggestions, comments, and live chat. **Restore Defaults** returns to the original four selections.
+
+Turn on **Block YouTube** to stop playback and replace YouTube in open and new tabs with a black screen that says “YouTube is blocked”. The other controls are disabled until you turn it off. Turning it off reopens the original URLs with your previous selections.
 
 This version targets desktop www.youtube.com. It hides page elements and leaves YouTube’s autoplay setting alone. YouTube layout experiments can affect individual controls.
 
