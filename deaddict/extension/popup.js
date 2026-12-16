@@ -1,38 +1,78 @@
-const { groups, features, defaults } = globalThis.deaddictYoutube;
+const sites = globalThis.deaddictSites;
+const buttons = document.querySelectorAll("nav button");
 const blocked = document.querySelector("#blocked");
 const controls = document.querySelector("fieldset");
 const reset = document.querySelector("#reset");
 const summary = document.querySelector("footer span");
-const inputs = {};
+let site;
 
-for (const [title, items] of Object.entries(groups)) {
-  const heading = document.createElement("h2");
-  heading.textContent = title;
-  controls.append(heading);
-  for (const [id, name] of items) {
+function select(host) {
+  site = sites[host];
+  for (const button of buttons) {
+    if (button.dataset.host === host) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  document.querySelector("#block-label").textContent = `Block ${site.name}`;
+  controls.replaceChildren();
+  for (const [title, items] of Object.entries(site.groups)) {
+    const heading = document.createElement("h2");
+    heading.textContent = title;
+    controls.append(heading);
+    for (const [id, name] of items) {
+      const label = document.createElement("label");
+      label.textContent = name;
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.role = "switch";
+      input.name = id;
+      input.onchange = () => chrome.storage.local.set({ [id]: input.checked });
+      label.append(input);
+      controls.append(label);
+    }
+  }
+  if (site.cornerKey) {
     const label = document.createElement("label");
-    label.textContent = `Hide ${name}`;
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.role = "switch";
-    input.onchange = () => chrome.storage.local.set({ [id]: input.checked });
-    inputs[id] = input;
-    label.append(input);
+    label.textContent = "Timer Location";
+    const menu = document.createElement("select");
+    menu.name = site.cornerKey;
+    menu.add(new Option("Top right", "top-right"));
+    menu.add(new Option("Top left", "top-left"));
+    menu.add(new Option("Bottom right", "bottom-right"));
+    menu.add(new Option("Bottom left", "bottom-left"));
+    menu.onchange = () => chrome.storage.local.set({ [menu.name]: menu.value });
+    label.append(menu);
     controls.append(label);
   }
+  render();
 }
 
 async function render() {
-  const saved = await chrome.storage.local.get(defaults);
-  for (const [id, input] of Object.entries(inputs)) input.checked = saved[id];
-  blocked.checked = saved.blocked;
-  controls.disabled = saved.blocked;
-  reset.disabled = saved.blocked;
-  const count = features.filter(([id]) => saved[id]).length;
-  summary.textContent = saved.blocked ? "YouTube is blocked" : `Hiding ${count} of ${features.length} features`;
+  const current = site;
+  const saved = await chrome.storage.local.get(current.defaults);
+  if (current !== site) return;
+  for (const input of controls.elements) {
+    if (input.type === "checkbox") input.checked = saved[input.name];
+    else input.value = saved[input.name];
+  }
+  blocked.checked = saved[site.blockKey];
+  controls.disabled = reset.disabled = blocked.checked;
+  const count = site.features.filter(([id]) => saved[id]).length;
+  if (blocked.checked) summary.textContent = `${site.name} is blocked`;
+  else if (site.timerKey) summary.textContent = `${count} of ${site.features.length} switches on`;
+  else summary.textContent = `Hiding ${count} of ${site.features.length} features`;
 }
 
-blocked.onchange = () => chrome.storage.local.set({ blocked: blocked.checked });
-reset.onclick = () => chrome.storage.local.set(defaults);
-chrome.storage.local.onChanged.addListener(render);
-render();
+for (const button of buttons) button.onclick = () => select(button.dataset.host);
+blocked.onchange = () => chrome.storage.local.set({ [site.blockKey]: blocked.checked });
+reset.onclick = () => chrome.storage.local.set(site.defaults);
+chrome.storage.local.onChanged.addListener(changes => {
+  if (site && Object.keys(changes).some(id => id in site.defaults)) render();
+});
+
+// A blocked tab carries the original URL in its fragment.
+chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+  const url = tab?.url ?? "";
+  const original = url.startsWith(chrome.runtime.getURL("blocked.html#")) ? url.split("#")[1] : url;
+  const host = Object.keys(sites).find(host => original.startsWith(`https://${host}/`));
+  select(host ?? "www.youtube.com");
+});

@@ -1,21 +1,21 @@
 {
   "manifest_version": 3,
   "name": "Deaddict",
-  "version": "0.1.7",
-  "description": "Block YouTube or hide distractions like Shorts, the home feed and recommended videos.",
+  "version": "0.2.0",
+  "description": "Block YouTube, Hacker News or Lobsters. Hide distractions and see time spent on Hacker News and Lobsters.",
   "homepage_url": "https://deaddict.aak.sh/",
   "permissions": ["storage", "scripting"],
-  "host_permissions": ["https://www.youtube.com/*"],
+  "host_permissions": ["https://www.youtube.com/*", "https://news.ycombinator.com/*", "https://lobste.rs/*"],
   "background": {"service_worker": "background.js"},
   "icons": {"128": "icon.png"},
   "action": {"default_popup": "popup.html"},
   "web_accessible_resources": [{
     "resources": ["blocked.html"],
-    "matches": ["https://www.youtube.com/*"]
+    "matches": ["https://www.youtube.com/*", "https://news.ycombinator.com/*", "https://lobste.rs/*"]
   }],
   "content_scripts": [{
-    "matches": ["https://www.youtube.com/*"],
-    "js": ["youtube.js", "content.js"],
+    "matches": ["https://www.youtube.com/*", "https://news.ycombinator.com/*", "https://lobste.rs/*"],
+    "js": ["sites.js", "timer.js", "content.js"],
     "run_at": "document_start"
   }]
 }
