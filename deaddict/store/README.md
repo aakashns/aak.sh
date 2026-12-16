@@ -15,7 +15,9 @@ Choose what stays on screen
 • Turn off search suggestions or hide the notification bell.
 • Show recommendations again without bringing back Shorts.
 
-Pin Deaddict in Chrome and click its icon to change any of the nine switches. Changes apply immediately. Pause to see the full site, then resume with your choices intact. Restore defaults brings back the original four switches.
+To block the entire site, turn on Block YouTube. Playback stops and a black screen replaces YouTube in open and new tabs. Turn it off to return to your pages with your selections intact.
+
+Pin Deaddict in Chrome and click its icon to change your settings. Red switches show what’s blocked or hidden. Changes apply immediately. Restore Defaults brings back the original four switches.
 
 Deaddict works on desktop www.youtube.com and leaves your autoplay setting alone. It’s free and open source. Your settings stay in Chrome on this device. Deaddict has no accounts, analytics or tracking.
 
