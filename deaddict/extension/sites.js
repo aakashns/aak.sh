@@ -49,7 +49,9 @@ globalThis.deaddictSites = (() => {
     const features = Object.values(groups).flat();
     const defaults = Object.fromEntries(features.map(([id, , enabled]) => [id, enabled]));
     defaults[blockKey] = false;
-    return { name, groups, features, defaults, blockKey, timerKey };
+    const cornerKey = timerKey && timerKey + "Corner";
+    if (cornerKey) defaults[cornerKey] = "top-right";
+    return { name, groups, features, defaults, blockKey, timerKey, cornerKey };
   }
 
   // Keep YouTube's original storage keys across upgrades.

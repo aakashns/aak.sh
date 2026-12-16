@@ -1,7 +1,7 @@
 // Installation can overlap with a normal page load.
 if (!globalThis.deaddictAttached) {
   globalThis.deaddictAttached = true;
-  const { features, defaults, blockKey, timerKey } = globalThis.deaddictSites[location.hostname];
+  const { features, defaults, blockKey, timerKey, cornerKey } = globalThis.deaddictSites[location.hostname];
   const youtube = location.hostname === "www.youtube.com";
   const styleId = youtube ? "deaddict-youtube" : "deaddict-news";
   const style = document.getElementById(styleId) ?? document.createElement("style");
@@ -56,8 +56,8 @@ if (!globalThis.deaddictAttached) {
     // Lobsters puts the number inside the vote button. Keep its ::before arrow usable.
     if (settings.lobstersPoints) css += ".upvoter { font-size: 0 !important; }";
     if (timerKey && settings[timerKey]) {
-      css += "html { padding-top: 60px !important; }";
       timer ??= globalThis.deaddictTimer();
+      timer.setCorner(settings[cornerKey]);
     }
     style.textContent = css;
     if (!style.isConnected) document.documentElement.append(style);

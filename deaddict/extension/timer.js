@@ -6,9 +6,11 @@ globalThis.deaddictTimer = () => {
   display.role = "timer";
   display.setAttribute("aria-label", "Time today");
   display.style.cssText = `
-    all: initial; position: fixed; top: 8px; left: 8px; z-index: 2147483647;
-    pointer-events: none; user-select: none; color: #ff3344; background: #080808;
-    padding: 6px 12px; border-radius: 9px; font: bold 34px/1.1 monospace;`;
+    all: initial; position: fixed; z-index: 2147483647;
+    pointer-events: none; user-select: none; color: #f00; opacity: .72;
+    font: bold 34px/1.1 Arial, sans-serif; font-variant-numeric: tabular-nums;
+    -webkit-text-stroke: 3px white; paint-order: stroke fill;
+    text-shadow: 0 1px 3px #0006;`;
   host.attachShadow({ mode: "closed" }).append(display);
   document.documentElement.append(host);
 
@@ -71,6 +73,14 @@ globalThis.deaddictTimer = () => {
   if (!started) sync(false);
 
   return {
+    setCorner(corner) {
+      const bottom = corner.startsWith("bottom");
+      const left = corner.endsWith("left");
+      display.style.top = bottom ? "auto" : "8px";
+      display.style.bottom = bottom ? "8px" : "auto";
+      display.style.left = left ? "8px" : "auto";
+      display.style.right = left ? "auto" : "8px";
+    },
     stop() {
       events.abort();
       pause();

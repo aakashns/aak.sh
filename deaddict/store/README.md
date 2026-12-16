@@ -10,7 +10,7 @@ Hacker News and Lobsters
 
 • Hide comments, discussion links and reply forms.
 • Hide points or upvote counts while keeping the vote arrows.
-• Show a red timer in the top left. It counts today’s time on each site while the tab is focused and the timer is on.
+• See today’s focused time in translucent red text. The timer starts in the top right and can move to any corner.
 
 These switches start off. Choose different settings for each site.
 
@@ -25,7 +25,7 @@ By default, Deaddict hides the home feed, Shorts, recommendations beside the pla
 
 Blocking a site replaces it with a black screen in open and new tabs. YouTube playback stops. Turn blocking off to return to your pages with your selections intact.
 
-Pin Deaddict in Chrome and click its icon to change your settings. Red switches are on. Changes apply immediately. Restore Defaults resets the switches for the selected site.
+Pin Deaddict in Chrome and click its icon to change your settings. Red switches are on. Changes apply immediately. Restore Defaults applies only to the selected site.
 
 Deaddict works on www.youtube.com, news.ycombinator.com and lobste.rs in desktop Chrome. It’s free and open source. Your settings and daily timer totals stay in Chrome on this device. Deaddict has no accounts, analytics or tracking.
 

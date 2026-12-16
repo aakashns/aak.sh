@@ -23,9 +23,10 @@ Open the popup on [Hacker News](https://news.ycombinator.com/) or [Lobsters](htt
 - **Block Hacker News** or **Block Lobsters** replaces the site in open and new tabs. Unblocking restores the original pages and switches.
 - **Hide Comments** hides discussion links, comment feeds, threads and reply forms. Story links and post text remain available.
 - **Hide Points** or **Hide Upvote Counts** hides scores while keeping the vote arrows.
-- **Show Timer** shows today’s time in red at the top left. It counts only while the page is visible and focused with the timer on. The total carries across tabs and page loads for that site and starts over at local midnight.
+- **Show Timer** shows today’s time in translucent red text. It counts only while the page is visible and focused with the timer on. The total carries across tabs and page loads for that site and starts over at local midnight.
+- **Timer Location** places the timer in any corner. Each site starts at the top right.
 
-**Restore Defaults** only affects switches on the selected site.
+**Restore Defaults** resets the switches and timer location for the selected site.
 
 ## YouTube
 
