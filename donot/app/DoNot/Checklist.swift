@@ -32,12 +32,22 @@ struct Day: Codable, Hashable, Comparable {
 }
 
 struct Checklist: Codable, Equatable {
+    enum Outcome: String, Codable {
+        case didIt, avoided
+    }
+
+    struct Reflection: Codable, Equatable {
+        var feeling = ""
+        var reason = ""
+    }
+
     struct Item: Identifiable, Codable, Equatable {
         let id: UUID
         let action: String
         let start: Day
         var end: Day?
-        var checks: Set<Day> = []
+        var reflection: Reflection
+        var outcomes: [Day: Outcome] = [:]
 
         func active(on day: Day) -> Bool {
             start <= day && (end.map { day < $0 } ?? true)
@@ -63,17 +73,20 @@ struct Checklist: Codable, Equatable {
         return action.lowercased() == "do not" ? "" : action
     }
 
-    mutating func add(_ text: String, on day: Day) {
+    mutating func add(_ text: String, on day: Day, reflection: Reflection = Reflection()) {
         let action = Self.action(from: text)
         guard !action.isEmpty else { return }
-        items.append(Item(id: UUID(), action: action, start: day))
+        items.append(Item(id: UUID(), action: action, start: day, reflection: reflection))
     }
 
-    mutating func toggle(_ id: UUID, on day: Day) {
+    mutating func reflect(_ reflection: Reflection, on id: UUID) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        items[i].reflection = reflection
+    }
+
+    mutating func toggle(_ outcome: Outcome, for id: UUID, on day: Day) {
         guard let i = items.firstIndex(where: { $0.id == id && $0.active(on: day) }) else { return }
-        if items[i].checks.remove(day) == nil {
-            items[i].checks.insert(day)
-        }
+        items[i].outcomes[day] = items[i].outcomes[day] == outcome ? nil : outcome
     }
 
     mutating func remove(_ id: UUID, on day: Day) {
@@ -82,7 +95,29 @@ struct Checklist: Codable, Equatable {
             items.remove(at: i)
         } else {
             items[i].end = day
-            items[i].checks = items[i].checks.filter { $0 < day }
+            items[i].outcomes = items[i].outcomes.filter { $0.key < day }
+        }
+    }
+}
+
+// In 0.1.0 a check meant "avoided". Unchecked dates had no recorded outcome.
+extension Checklist.Item {
+    private enum LegacyKeys: CodingKey { case checks }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        id = try fields.decode(UUID.self, forKey: .id)
+        action = try fields.decode(String.self, forKey: .action)
+        start = try fields.decode(Day.self, forKey: .start)
+        end = try fields.decodeIfPresent(Day.self, forKey: .end)
+        reflection = try fields.decodeIfPresent(Checklist.Reflection.self, forKey: .reflection) ?? .init()
+        if fields.contains(.outcomes) {
+            outcomes = try fields.decode([Day: Checklist.Outcome].self, forKey: .outcomes)
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+            for day in try legacy.decode(Set<Day>.self, forKey: .checks) {
+                outcomes[day] = .avoided
+            }
         }
     }
 }

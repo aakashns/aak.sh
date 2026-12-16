@@ -8,13 +8,15 @@ A private iPhone checklist for things you want to avoid each day. [donot.aak.sh]
 2. Choose the DoNot target and select your team in Signing & Capabilities. If Xcode needs a unique bundle identifier, set one before the first run and keep it the same for future builds.
 3. Select an iPhone running iOS 17 or later with a passcode set. Press Run.
 
-Tap **Unlock** and use Face ID, Touch ID or your iPhone passcode. Add an action such as “hit snooze”. Check **Do not hit snooze** if you skipped it today. An empty box means unmarked. Each day starts fresh at local midnight.
+Tap **Unlock** and use Face ID, Touch ID or your iPhone passcode. Add an action such as “hit snooze”. You can also write down how doing it makes you feel and why you want to stop. Tap the item name in **Today** or **History** to read or change these answers. They belong to the item across all dates.
 
-**History** shows dates from newest to oldest, including days you missed. Tap a box to correct a past entry. Swipe left on a Today row to remove it from today onward. Earlier dates stay in History.
+Tap the green **thumbs up** if you avoided it or the red **thumbs down** if you did it. Tap the selected thumb again to clear it. The progress ring counts items you recorded either way. Each day starts fresh at local midnight. Checks from version 0.1.0 become thumbs up and unchecked days stay unmarked.
+
+**History** shows dates from newest to oldest, including days you missed. Tap a thumb to correct a past entry. Swipe left on a Today row to remove it from today onward. Earlier dates stay in History.
 
 ## Privacy
 
-The app encrypts the entire checklist and check history with AES-256-GCM before each atomic file write. The file uses complete iOS file protection and its directory is excluded from backups. A random key is stored in the device Keychain with user presence required and `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`. See [Apple’s Keychain documentation](https://developer.apple.com/documentation/localauthentication/accessing-keychain-items-with-face-id-or-touch-id).
+The app encrypts the entire list, reflections and daily history with AES-256-GCM before each atomic file write. The file uses complete iOS file protection and its directory is excluded from backups. A random key is stored in the device Keychain with user presence required and `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`. See [Apple’s Keychain documentation](https://developer.apple.com/documentation/localauthentication/accessing-keychain-items-with-face-id-or-touch-id).
 
 Do Not hides the list while inactive and drops the open list and key when backgrounded or manually locked. There is no account, network service, sync or recovery key. **Removing your iPhone passcode, deleting the app or losing the phone can permanently erase access to your history.** Changing the passcode through Settings is different from removing it.
 

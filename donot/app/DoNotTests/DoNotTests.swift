@@ -15,25 +15,54 @@ final class DoNotTests: XCTestCase {
         list.add(" Do not watch YouTube ", on: first)
         let item = try XCTUnwrap(list.items.first)
         XCTAssertEqual(item.action, "watch YouTube")
-        list.toggle(item.id, on: first)
+        list.toggle(.avoided, for: item.id, on: first)
         list.add("skip lunch", on: third)
         XCTAssertEqual(list.history(through: third), [third, second, first])
         XCTAssertEqual(list.items(on: first).count, 1)
         XCTAssertEqual(list.items(on: second).count, 1)
         XCTAssertEqual(list.items(on: third).count, 2)
-        XCTAssertFalse(list.items[0].checks.contains(third))
-        list.toggle(item.id, on: third)
-        list.toggle(item.id, on: first)
-        XCTAssertEqual(list.items[0].checks, [third])
+        XCTAssertNil(list.items[0].outcomes[third])
+        list.toggle(.avoided, for: item.id, on: third)
+        list.toggle(.avoided, for: item.id, on: first)
+        XCTAssertEqual(list.items[0].outcomes, [third: .avoided])
+    }
+
+    func testLegacyChecksBecomeAvoidedAndOtherDaysStayUnmarked() throws {
+        let legacy = """
+        {"items":[{"id":"D85F47AE-5E97-4EDE-8ED7-018E13844D64","action":"skip lunch",
+                   "start":{"number":40},"checks":[{"number":41}]}]}
+        """
+        var list = try JSONDecoder().decode(Checklist.self, from: Data(legacy.utf8))
+        let item = try XCTUnwrap(list.items.first)
+        XCTAssertEqual(item.outcomes, [second: .avoided])
+        XCTAssertEqual(item.reflection, .init())
+        list.toggle(.didIt, for: item.id, on: second)
+        XCTAssertEqual(list.items[0].outcomes, [second: .didIt])
+        list.toggle(.didIt, for: item.id, on: second)
+        XCTAssertTrue(list.items[0].outcomes.isEmpty)
+        XCTAssertEqual(try JSONDecoder().decode(Checklist.self, from: JSONEncoder().encode(list)), list)
+    }
+
+    func testReflectionsBelongToTheItemAcrossDates() throws {
+        var list = Checklist()
+        let original = Checklist.Reflection(feeling: "Tired", reason: "Sleep better")
+        list.add("stay up late", on: first, reflection: original)
+        let item = try XCTUnwrap(list.items.first)
+        XCTAssertEqual(item.reflection, original)
+        list.toggle(.avoided, for: item.id, on: first)
+        let updated = Checklist.Reflection(feeling: "Exhausted", reason: "Wake up rested")
+        list.reflect(updated, on: item.id)
+        XCTAssertEqual(list.items(on: second).first?.reflection, updated)
+        XCTAssertEqual(list.items(on: first).first?.outcomes, [first: .avoided])
     }
 
     func testRemovalPreservesPastChecks() throws {
         var list = Checklist()
         list.add("skip lunch", on: first)
         let item = try XCTUnwrap(list.items.first)
-        list.toggle(item.id, on: first)
+        list.toggle(.avoided, for: item.id, on: first)
         list.remove(item.id, on: second)
-        XCTAssertEqual(list.items(on: first).first?.checks, [first])
+        XCTAssertEqual(list.items(on: first).first?.outcomes, [first: .avoided])
         XCTAssertTrue(list.items(on: second).isEmpty)
         XCTAssertTrue(list.items(on: third).isEmpty)
         list.add("typo", on: third)
@@ -59,10 +88,13 @@ final class DoNotTests: XCTestCase {
         let vault = Vault(file: file, key: SymmetricKey(size: .bits256))
         var list = Checklist()
         list.add("private sample", on: first)
-        list.toggle(list.items[0].id, on: second)
+        list.toggle(.didIt, for: list.items[0].id, on: second)
+        list.reflect(.init(feeling: "private feeling", reason: "private reason"), on: list.items[0].id)
         try vault.save(list)
         let firstWrite = try Data(contentsOf: file)
         XCTAssertNil(firstWrite.range(of: Data("private sample".utf8)))
+        XCTAssertNil(firstWrite.range(of: Data("private feeling".utf8)))
+        XCTAssertNil(firstWrite.range(of: Data("private reason".utf8)))
         XCTAssertEqual(try vault.decode(firstWrite), list)
         try vault.save(list)
         var bytes = try Data(contentsOf: file)

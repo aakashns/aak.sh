@@ -12,7 +12,7 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://donot.aak.sh/">
   <meta property="og:title" content="Do Not — A private daily checklist for iPhone">
-  <meta property="og:description" content="Check off what you didn’t do. Your list and daily history stay encrypted on your iPhone.">
+  <meta property="og:description" content="Track what you did and what you avoided. Your list and daily history stay encrypted on your iPhone.">
   <meta property="og:image" content="https://donot.aak.sh/social.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -34,14 +34,13 @@
     header strong { display: flex; align-items: center; gap: 12px; font-size: 21px; letter-spacing: -.04em; }
     header img { border-radius: 10px; }
     a { color: inherit; text-underline-offset: 4px; }
-    a:hover { color: #c4f780; }
+    a:hover { color: #fff; }
     main { gap: 64px; padding: 54px 0 90px; }
     section { max-width: 490px; }
     h1 { margin: 0; font-size: clamp(46px, 6vw, 76px); letter-spacing: -.04em; line-height: 1.04; }
-    h1 span { color: #c4f780; }
     p { color: #bebebe; max-width: 420px; margin: 26px 0; }
-    .action { display: inline-block; border-radius: 100px; background: #c4f780; color: #111; padding: 13px 24px; text-decoration: none; font-weight: 650; font-size: 16px; }
-    .action:hover { color: #000; background: #e0ffbb; }
+    .action { display: inline-block; border-radius: 100px; background: #fff; color: #111; padding: 13px 24px; text-decoration: none; font-weight: 650; font-size: 16px; }
+    .action:hover { color: #000; background: #ddd; }
     small { display: block; font-size: 14px; color: #aaa; margin-top: 12px; }
     .phone { display: block; width: min(32vw, 302px); height: auto; border: 6px solid #222; border-radius: 48px; outline: 1px solid #454545; }
     footer { border-top: 1px solid #242424; color: #aaa; }
@@ -59,13 +58,13 @@
   </header>
   <main>
     <section>
-      <h1>Check off what you <span>didn’t do.</span></h1>
-      <p>Make a list of things you want to avoid. Tick the ones you skipped today, then look back through your days in History.</p>
-      <p>Your list stays encrypted on your iPhone. Unlock it with Face ID, Touch ID or your device passcode.</p>
+      <h1>What did you skip today?</h1>
+      <p>List the habits you want to stop and write down why. Each day, tap thumbs up if you avoided a habit or thumbs down if you did it.</p>
+      <p>Your list, reflections and daily history stay encrypted on your iPhone. Unlock it with Face ID, Touch ID or your device passcode.</p>
       <a class="action" href="https://github.com/aakashns/aak.sh/tree/main/donot#run-on-iphone">Build with Xcode ↗</a>
       <small>Open source · Requires iOS 17 or later</small>
     </section>
-    <img class="phone" src="/today.png" width="804" height="1748" alt="Today in Do Not with two of four items checked">
+    <img class="phone" src="/today.png" width="804" height="1748" alt="Today in Do Not with two thumbs up, one thumbs down and one unmarked habit">
   </main>
   <footer>
     <a href="https://aak.sh/">More by Aakash N S</a>

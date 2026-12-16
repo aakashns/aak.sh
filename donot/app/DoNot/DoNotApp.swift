@@ -2,7 +2,6 @@ import LocalAuthentication
 import SwiftUI
 
 extension Color {
-    static let lime = Color(red: 196/255, green: 247/255, blue: 128/255)
     static let surface = Color(white: 0.105)
 }
 
@@ -11,7 +10,7 @@ struct DoNotApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .tint(.lime)
+                .tint(.white)
                 .preferredColorScheme(.dark)
         }
     }
@@ -94,9 +93,9 @@ struct RootView: View {
                 VStack(spacing: 18) {
                     Image(systemName: "lock.fill")
                         .font(.system(size: 38))
-                        .foregroundStyle(Color.lime)
+                        .foregroundStyle(Color.white)
                         .frame(width: 88, height: 88)
-                        .background(Color.lime.opacity(0.1), in: Circle())
+                        .background(Color.white.opacity(0.1), in: Circle())
                     Text("Do Not")
                         .font(.largeTitle.bold())
                     Text(session.message ?? "Your list and history are encrypted on this iPhone.")

@@ -3,20 +3,21 @@ import SwiftUI
 struct TrackerView: View {
     @Bindable var session: Session
     @State private var today = Day()
-    @State private var adding = false
+    @State private var draft: ItemDraft?
     @State private var removal: Checklist.Item?
 
     var body: some View {
-        Group {
-            if adding {
-                AddItemView { text in
-                    if let text, !session.update({ $0.add(text, on: Day()) }) { return }
-                    adding = false
-                }
-            } else {
-                TabView {
-                    todayView.tabItem { Label("Today", systemImage: "checklist") }
-                    historyView.tabItem { Label("History", systemImage: "calendar") }
+        ZStack {
+            TabView {
+                todayView.tabItem { Label("Today", systemImage: "list.bullet") }
+                historyView.tabItem { Label("History", systemImage: "calendar") }
+            }
+            .opacity(draft == nil ? 1 : 0)
+            .accessibilityHidden(draft != nil)
+
+            if let draft {
+                NavigationStack {
+                    ItemEditor(draft: draft, cancel: { self.draft = nil }, save: saveDraft)
                 }
             }
         }
@@ -39,11 +40,22 @@ struct TrackerView: View {
         }
     }
 
+    private func saveDraft(_ draft: ItemDraft) {
+        let saved = session.update { list in
+            if let id = draft.id {
+                list.reflect(draft.reflection, on: id)
+            } else {
+                list.add(draft.action, on: Day(), reflection: draft.reflection)
+            }
+        }
+        if saved { self.draft = nil }
+    }
+
     private var bar: some View {
         HStack(spacing: 8) {
             Image(systemName: "checkmark.circle")
                 .font(.title2.bold())
-                .foregroundStyle(Color.lime)
+                .foregroundStyle(Color.white)
             Text("Do Not").font(.title3.bold())
             Spacer()
             Button(action: session.lock) {
@@ -61,7 +73,7 @@ struct TrackerView: View {
 
     private var todayView: some View {
         let items = session.list.items(on: today)
-        let checked = items.filter { $0.checks.contains(today) }.count
+        let recorded = items.filter { $0.outcomes[today] != nil }.count
         return VStack(spacing: 0) {
             bar
             List {
@@ -75,10 +87,10 @@ struct TrackerView: View {
                     if !items.isEmpty {
                         ZStack {
                             Circle().stroke(Color.surface, lineWidth: 6)
-                            Circle().trim(from: 0, to: Double(checked) / Double(items.count))
-                                .stroke(Color.lime, style: .init(lineWidth: 6, lineCap: .round))
+                            Circle().trim(from: 0, to: Double(recorded) / Double(items.count))
+                                .stroke(Color.white, style: .init(lineWidth: 6, lineCap: .round))
                                 .rotationEffect(.degrees(-90))
-                            Text("\(checked)/\(items.count)")
+                            Text("\(recorded)/\(items.count)")
                                 .font(.headline.monospacedDigit())
                                 .minimumScaleFactor(0.5)
                                 .lineLimit(1)
@@ -86,7 +98,7 @@ struct TrackerView: View {
                         }
                         .frame(width: 64, height: 64)
                         .padding(.trailing, 4)
-                        .accessibilityLabel("\(checked) of \(items.count) checked")
+                        .accessibilityLabel("\(recorded) of \(items.count) recorded")
                     }
                 }
                 .listRowBackground(Color.clear)
@@ -99,16 +111,24 @@ struct TrackerView: View {
                                 Button("Remove", systemImage: "trash", role: .destructive) { removal = item }
                             }
                     }
-                    Button { adding = true } label: {
+                    Button { draft = ItemDraft() } label: {
                         Label("Add item", systemImage: "plus")
                             .font(.body.weight(.semibold))
                             .frame(minHeight: 40)
                     }
                 } footer: {
-                    Text(items.isEmpty ? "Add something you want to avoid each day." :
-                            "Check an item if you didn’t do it today.")
+                    if items.isEmpty {
+                        Text("Add something you want to avoid each day.")
+                            .font(.subheadline)
+                            .padding(.top, 6)
+                    } else {
+                        HStack(spacing: 22) {
+                            Label("I did it", systemImage: "hand.thumbsdown")
+                            Label("I avoided it", systemImage: "hand.thumbsup")
+                        }
                         .font(.subheadline)
-                        .padding(.top, 6)
+                        .padding(.top, 8)
+                    }
                 }
                 .listRowBackground(Color.surface)
             }
@@ -142,9 +162,9 @@ struct TrackerView: View {
                                 .font(.headline)
                                 .foregroundStyle(.white)
                             Spacer()
-                            Text("\(items.filter { $0.checks.contains(day) }.count)/\(items.count)")
+                            Text("\(items.filter { $0.outcomes[day] != nil }.count)/\(items.count)")
                                 .monospacedDigit()
-                                .foregroundStyle(Color.lime)
+                                .foregroundStyle(Color.white)
                         }
                         .textCase(nil)
                         .listRowInsets(EdgeInsets())
@@ -158,64 +178,104 @@ struct TrackerView: View {
     }
 
     private func row(_ item: Checklist.Item, on day: Day) -> some View {
-        let checked = item.checks.contains(day)
-        return Button {
-            session.update { $0.toggle(item.id, on: day) }
-        } label: {
-            HStack(spacing: 14) {
-                Image(systemName: checked ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 25, weight: .medium))
-                    .foregroundStyle(checked ? Color.lime : Color(white: 0.5))
+        HStack(spacing: 4) {
+            Button { draft = ItemDraft(id: item.id, action: item.action, reflection: item.reflection) } label: {
                 Text("Do not \(item.action)")
-                    .foregroundStyle(.white)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            .frame(minHeight: 40)
-            .contentShape(Rectangle())
+            .accessibilityHint("View or edit your reflections")
+            thumb(.didIt, item: item, day: day)
+            thumb(.avoided, item: item, day: day)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Do not \(item.action)")
-        .accessibilityValue(checked ? "Checked, avoided" : "Unmarked")
+        .listRowInsets(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 8))
+    }
+
+    private func thumb(_ outcome: Checklist.Outcome, item: Checklist.Item, day: Day) -> some View {
+        let selected = item.outcomes[day] == outcome
+        let avoided = outcome == .avoided
+        let color = avoided ? Color.green : Color.red
+        let symbol = avoided ? "hand.thumbsup" : "hand.thumbsdown"
+        return Button {
+            session.update { $0.toggle(outcome, for: item.id, on: day) }
+        } label: {
+            Image(systemName: selected ? symbol + ".fill" : symbol)
+                .font(.system(size: 19, weight: .medium))
+                .foregroundStyle(selected ? .black : color)
+                .frame(width: 36, height: 36)
+                .background(selected ? color : color.opacity(0.10), in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(avoided ? "I avoided it, \(item.action)" : "I did it, \(item.action)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(selected ? "Tap again to clear" : "")
     }
 }
 
-private struct AddItemView: View {
-    let finish: (String?) -> Void
-    @State private var text = ""
-    @FocusState private var focused: Bool
+private struct ItemDraft {
+    var id: UUID?
+    var action = ""
+    var reflection = Checklist.Reflection()
+}
+
+private struct ItemEditor: View {
+    @FocusState private var actionFocused: Bool
+    @State var draft: ItemDraft
+    let cancel: () -> Void
+    let save: (ItemDraft) -> Void
+
+    private var isNew: Bool { draft.id == nil }
 
     var body: some View {
-        let action = Checklist.action(from: text)
-        NavigationStack {
-            Form {
-                Section {
+        Form {
+            Section {
+                if isNew {
                     HStack {
                         Text("Do not").fontWeight(.semibold)
-                        TextField("watch YouTube", text: $text)
+                        TextField("watch YouTube", text: $draft.action)
                             .accessibilityLabel("Action")
                             .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .focused($focused)
+                            .focused($actionFocused)
                             .submitLabel(.done)
-                            .onSubmit { if !action.isEmpty { finish(text) } }
                     }
                     .frame(minHeight: 40)
-                } footer: {
-                    Text("This item will appear every day starting today.")
+                } else {
+                    Text("Do not \(draft.action)").font(.headline).padding(.vertical, 6)
                 }
             }
-            .navigationTitle("New item")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { finish(nil) }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { finish(text) }.disabled(action.isEmpty)
-                }
+            question("How does doing it make you feel?", answer: $draft.reflection.feeling)
+            question("Why do you want to stop doing it?", answer: $draft.reflection.reason)
+        }
+        .autocorrectionDisabled()
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle(isNew ? "New item" : "Reflection")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel", action: cancel)
             }
-            .onAppear { focused = true }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(isNew ? "Add" : "Save") { save(draft) }
+                    .disabled(isNew && Checklist.action(from: draft.action).isEmpty)
+            }
+        }
+        .onAppear { actionFocused = isNew }
+    }
+
+    private func question(_ prompt: String, answer: Binding<String>) -> some View {
+        Section {
+            TextField("Optional", text: answer, axis: .vertical)
+                .lineLimit(2...6)
+                .accessibilityLabel(prompt)
+        } header: {
+            Text(prompt)
+                .textCase(nil)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .accessibilityHidden(true)
         }
     }
 }
