@@ -60,9 +60,9 @@ struct Checklist: Codable, Equatable {
         items.filter { $0.active(on: day) }
     }
 
-    func history(through today: Day) -> [Day] {
+    func history(before today: Day) -> [Day] {
         guard let first = items.map(\.start).min() else { return [] }
-        return stride(from: today.number, through: first.number, by: -1).map(Day.init(number:))
+        return stride(from: today.number - 1, through: first.number, by: -1).map(Day.init(number:))
     }
 
     static func action(from text: String) -> String {

@@ -9,12 +9,9 @@ struct TrackerView: View {
 
     var body: some View {
         ZStack {
-            TabView {
-                todayView.tabItem { Label("Today", systemImage: "list.bullet") }
-                historyView.tabItem { Label("History", systemImage: "calendar") }
-            }
-            .opacity(draft == nil ? 1 : 0)
-            .accessibilityHidden(draft != nil)
+            feed
+                .opacity(draft == nil ? 1 : 0)
+                .accessibilityHidden(draft != nil)
 
             if let draft {
                 NavigationStack {
@@ -72,7 +69,7 @@ struct TrackerView: View {
         .padding(.top, 8)
     }
 
-    private var todayView: some View {
+    private var feed: some View {
         let items = session.list.items(on: today)
         let recorded = items.filter { $0.outcomes[today] != nil }.count
         return VStack(spacing: 0) {
@@ -132,49 +129,39 @@ struct TrackerView: View {
                         .padding(.top, 8)
                     }
                 }
+
+                ForEach(session.list.history(before: today), id: \.self) { day in
+                    pastDay(day)
+                }
             }
             .scrollContentBackground(.hidden)
         }
     }
 
-    private var historyView: some View {
-        let days = session.list.history(through: today)
-        return VStack(alignment: .leading, spacing: 0) {
-            bar
-            Text("History")
-                .font(.largeTitle.bold())
-                .padding(.horizontal, 20)
-                .padding(.top, 24)
-                .padding(.bottom, 18)
-            if days.isEmpty {
-                ContentUnavailableView("No history yet", systemImage: "calendar",
-                                       description: Text("Add an item in Today to start tracking."))
-            } else {
-                List(days, id: \.self) { day in
-                    let items = session.list.items(on: day)
-                    Section {
-                        if items.isEmpty {
-                            Text("No items").foregroundStyle(.secondary)
-                                .listRowBackground(Color.surface)
-                        }
-                        ForEach(items) { item in row(item, on: day) }
-                    } header: {
-                        HStack {
-                            Text(day.date, format: .dateTime.weekday().month().day().year())
-                                .font(.headline)
-                                .foregroundStyle(.white)
-                            Spacer()
-                            Text("\(items.filter { $0.outcomes[day] != nil }.count)/\(items.count)")
-                                .monospacedDigit()
-                                .foregroundStyle(Color.white)
-                        }
-                        .textCase(nil)
-                        .listRowInsets(EdgeInsets())
-                        .padding(.bottom, 4)
-                    }
-                }
-                .scrollContentBackground(.hidden)
+    private func pastDay(_ day: Day) -> some View {
+        let items = session.list.items(on: day)
+        let recorded = items.filter { $0.outcomes[day] != nil }.count
+        return Section {
+            if items.isEmpty {
+                Text("No items").foregroundStyle(.secondary)
+                    .listRowBackground(Color.surface)
             }
+            ForEach(items) { item in row(item, on: day) }
+        } header: {
+            HStack {
+                Text(day.date, format: .dateTime.weekday(.wide).month().day().year())
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Spacer()
+                if !items.isEmpty {
+                    Text("\(recorded)/\(items.count)")
+                        .monospacedDigit()
+                        .accessibilityLabel("\(recorded) of \(items.count) recorded")
+                }
+            }
+            .textCase(nil)
+            .listRowInsets(EdgeInsets())
+            .padding(.bottom, 4)
         }
     }
 

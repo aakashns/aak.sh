@@ -8,11 +8,11 @@ A private iPhone checklist for things you want to avoid each day. [donot.aak.sh]
 2. Choose the DoNot target and select your team in Signing & Capabilities. If Xcode needs a unique bundle identifier, set one before the first run and keep it the same for future builds.
 3. Select an iPhone running iOS 17 or later with a passcode set. Press Run.
 
-Tap **Unlock** and use Face ID, Touch ID or your iPhone passcode. Add an action such as “hit snooze”. You can also write down how doing it makes you feel and why you want to stop. Tap the item name in **Today** or **History** to read or change these answers. They belong to the item across all dates.
+Tap **Unlock** and use Face ID, Touch ID or your iPhone passcode. Add an action such as “hit snooze”. You can also write down how doing it makes you feel and why you want to stop. Tap the item name on any date to read or change these answers. They belong to the item across all dates.
 
 Tap the green **thumbs up** if you avoided it or the red **thumbs down** if you did it. Tap the selected thumb again to clear it. The progress ring counts items you recorded either way. Each day starts fresh at local midnight. Checks from version 0.1.0 become thumbs up and unchecked days stay unmarked.
 
-**History** shows dates from newest to oldest, including days you missed. Tap a thumb to correct a past entry. Swipe left on a Today row to remove it from today onward. Earlier dates stay in History.
+Scroll down from **Today** to see earlier dates from newest to oldest, including days you missed. Tap a thumb to correct a past entry. Swipe left on a Today row to remove it from today onward. Earlier dates stay in the feed.
 
 ## Privacy
 

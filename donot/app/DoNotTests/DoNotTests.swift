@@ -17,7 +17,7 @@ final class DoNotTests: XCTestCase {
         XCTAssertEqual(item.action, "watch YouTube")
         list.toggle(.avoided, for: item.id, on: first)
         list.add("skip lunch", on: third)
-        XCTAssertEqual(list.history(through: third), [third, second, first])
+        XCTAssertEqual(list.history(before: third), [second, first])
         XCTAssertEqual(list.items(on: first).count, 1)
         XCTAssertEqual(list.items(on: second).count, 1)
         XCTAssertEqual(list.items(on: third).count, 2)
@@ -25,6 +25,17 @@ final class DoNotTests: XCTestCase {
         list.toggle(.avoided, for: item.id, on: third)
         list.toggle(.avoided, for: item.id, on: first)
         XCTAssertEqual(list.items[0].outcomes, [third: .avoided])
+    }
+
+    func testHistoryOnlyIncludesEarlierDays() {
+        var list = Checklist()
+        XCTAssertTrue(list.history(before: first).isEmpty)
+        list.add("hit snooze", on: first)
+        XCTAssertTrue(list.history(before: first).isEmpty)
+        XCTAssertEqual(list.history(before: second), [first])
+        list.remove(list.items[0].id, on: second)
+        XCTAssertEqual(list.history(before: third), [second, first])
+        XCTAssertTrue(list.items(on: second).isEmpty)
     }
 
     func testLegacyChecksBecomeAvoidedAndOtherDaysStayUnmarked() throws {
