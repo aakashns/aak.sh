@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TrackerView: View {
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Bindable var session: Session
     @State private var today = Day()
     @State private var draft: ItemDraft?
@@ -116,6 +117,7 @@ struct TrackerView: View {
                             .font(.body.weight(.semibold))
                             .frame(minHeight: 40)
                     }
+                    .listRowBackground(Color.surface)
                 } footer: {
                     if items.isEmpty {
                         Text("Add something you want to avoid each day.")
@@ -130,7 +132,6 @@ struct TrackerView: View {
                         .padding(.top, 8)
                     }
                 }
-                .listRowBackground(Color.surface)
             }
             .scrollContentBackground(.hidden)
         }
@@ -154,6 +155,7 @@ struct TrackerView: View {
                     Section {
                         if items.isEmpty {
                             Text("No items").foregroundStyle(.secondary)
+                                .listRowBackground(Color.surface)
                         }
                         ForEach(items) { item in row(item, on: day) }
                     } header: {
@@ -170,7 +172,6 @@ struct TrackerView: View {
                         .listRowInsets(EdgeInsets())
                         .padding(.bottom, 4)
                     }
-                    .listRowBackground(Color.surface)
                 }
                 .scrollContentBackground(.hidden)
             }
@@ -190,7 +191,16 @@ struct TrackerView: View {
             thumb(.avoided, item: item, day: day)
         }
         .buttonStyle(.plain)
+        .listRowBackground(cardBackground(for: item.outcomes[day]))
         .listRowInsets(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 8))
+    }
+
+    private func cardBackground(for outcome: Checklist.Outcome?) -> Color {
+        switch outcome {
+        case .avoided: Color(red: 0.07, green: 0.20, blue: 0.12)
+        case .didIt: Color(red: 0.23, green: 0.09, blue: 0.09)
+        case nil: .surface
+        }
     }
 
     private func thumb(_ outcome: Checklist.Outcome, item: Checklist.Item, day: Day) -> some View {
@@ -201,11 +211,12 @@ struct TrackerView: View {
         return Button {
             session.update { $0.toggle(outcome, for: item.id, on: day) }
         } label: {
-            Image(systemName: selected ? symbol + ".fill" : symbol)
+            Image(systemName: differentiateWithoutColor && selected ? symbol + ".fill" : symbol)
                 .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(selected ? .black : color)
+                .foregroundStyle(color)
                 .frame(width: 36, height: 36)
-                .background(selected ? color : color.opacity(0.10), in: Circle())
+                .background(color.opacity(0.10), in: Circle())
+                .background(Color.surface, in: Circle())
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
