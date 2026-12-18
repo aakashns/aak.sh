@@ -3,6 +3,15 @@ const { test, before, after } = require("node:test");
 const { chromium } = require("playwright");
 
 const url = "http://127.0.0.1:4184/";
+const code = require("node:crypto").randomInt(10000000, 99999999).toString();
+
+async function unlock(page, setup = false) {
+  await page.fill("#code", code);
+  if (setup) await page.fill("#repeat", code);
+  await page.click("#enter");
+  await page.locator("main").waitFor();
+}
+
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => browser?.close());
@@ -21,6 +30,7 @@ test("daily responses, missed days, reflections, and removal across spring DST",
   const page = await open(t);
   await page.clock.install({ time: new Date("2026-03-08T04:59:00Z") });
   await page.goto(url);
+  await unlock(page, true);
   assert.equal(await page.textContent("time"), "Saturday, March 7");
   await page.click("#add");
   await page.fill("#action", " Do not ");
@@ -28,14 +38,19 @@ test("daily responses, missed days, reflections, and removal across spring DST",
   await page.fill("#action", "  DO NOT   hit snooze ");
   await page.fill("#reason", "Get outside before work.");
   await page.click("#save");
+  await page.waitForSelector("#editor", { state: "hidden" });
   assert.equal(await page.textContent("#rows .action"), "Do not hit snooze");
   const up = page.locator("#rows [data-outcome=avoided].vote");
   await up.click();
+  await page.waitForSelector("#rows .vote[aria-pressed=true]");
   assert.equal(await page.textContent(".progress strong"), "1/1");
   await up.click();
+  await page.waitForSelector("#rows .vote[aria-pressed=true]", { state: "hidden" });
   assert.equal(await page.textContent(".progress strong"), "0/1");
   await page.click("#rows .vote.down");
+  await page.waitForSelector("#rows .vote.down[aria-pressed=true]");
   await page.reload();
+  await unlock(page);
   assert.equal(await page.getAttribute("#rows .row", "data-outcome"), "didIt");
 
   await page.clock.fastForward(61000);
@@ -47,6 +62,7 @@ test("daily responses, missed days, reflections, and removal across spring DST",
   assert.equal(await page.inputValue("#reason"), "Get outside before work.");
   await page.fill("#feeling", "Groggy");
   await page.click("#save");
+  await page.waitForSelector("#editor", { state: "hidden" });
 
   await page.clock.fastForward(23 * 3600000);
   assert.equal(await page.textContent("time"), "Monday, March 9");
@@ -55,7 +71,9 @@ test("daily responses, missed days, reflections, and removal across spring DST",
   assert.equal(await page.inputValue("#feeling"), "Groggy");
   await page.click("#remove");
   await page.click("#delete");
+  await page.waitForSelector("#editor", { state: "hidden" });
   await page.reload();
+  await unlock(page);
   assert.equal(await page.locator("#rows .row").count(), 0);
   assert.deepEqual(await page.locator("#days .row").evaluateAll(rows =>
     rows.map(row => row.dataset.outcome)), ["", "avoided"]);
@@ -68,19 +86,28 @@ test("daily responses, missed days, reflections, and removal across spring DST",
 test("installed assets, Home Screen instructions, and offline editing", async t => {
   const page = await open(t, { userAgent: "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile Safari/604.1" });
   await page.goto(url);
+  assert.ok(await page.isVisible("#install"));
+  assert.equal(await page.locator("#install").evaluate(el => getComputedStyle(el).position), "fixed");
+  await unlock(page, true);
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await page.click("#install");
   await page.locator("#apple").waitFor();
   await page.click("#guide .close");
+  assert.ok(await page.isVisible("#install"));
+  await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+  assert.ok(await page.isHidden("#install"));
   await page.context().setOffline(true);
   await page.reload();
+  await unlock(page);
   await page.click("#add");
   await page.fill("#action", "scroll in bed");
   await page.click("#save");
+  await page.waitForSelector("#editor", { state: "hidden" });
   await page.reload();
+  await unlock(page);
   assert.equal(await page.textContent("#rows .action"), "Do not scroll in bed");
   assert.ok(await page.evaluate(async () => {
-    const manifest = await (await fetch("/app.webmanifest")).json();
+    const manifest = await (await fetch(document.querySelector("link[rel=manifest]").href)).json();
     return manifest.display === "standalone" && manifest.start_url === "/" &&
       (await Promise.all(manifest.icons.map(icon => caches.match(icon.src)))).every(Boolean);
   }));
@@ -89,6 +116,7 @@ test("installed assets, Home Screen instructions, and offline editing", async t 
 test("failed local storage writes leave the draft available for retry", async t => {
   const page = await open(t);
   await page.goto(url);
+  await unlock(page, true);
   await page.evaluate(() => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = () => {
@@ -103,5 +131,160 @@ test("failed local storage writes leave the draft available for retry", async t 
   assert.equal(await page.inputValue("#action"), "order takeout");
   assert.equal(await page.locator("#rows .row").count(), 0);
   await page.click("#save");
+  await page.waitForSelector("#editor", { state: "hidden" });
   assert.equal(await page.textContent("#rows .action"), "Do not order takeout");
+});
+
+test("migrate in place, keep the original after failed setup, and clear the UI on lock", async t => {
+  const page = await open(t);
+  await page.goto(url);
+  const legacy = JSON.stringify([{ id: "example", action: "private action", reason: "private reason",
+    start: Math.floor(Date.now() / 86400000) - 2, outcomes: {} }]);
+  await page.evaluate(data => localStorage.setItem("donot.items.v1", data), legacy);
+  await page.reload();
+  assert.equal(await page.locator(".row").count(), 0);
+  assert.match(await page.textContent("#gate-note"), /existing list/);
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); };
+  });
+  await page.fill("#code", code);
+  await page.fill("#repeat", code);
+  await page.click("#enter");
+  await page.locator("#gate .error").waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("donot.items.v1")), legacy);
+  await page.reload();
+  await unlock(page, true);
+  const raw = await page.evaluate(() => localStorage.getItem("donot.items.v1"));
+  assert.equal(JSON.parse(raw).version, 2);
+  assert.ok(!raw.includes("private") && !raw.includes(code));
+  await page.click("#rows .action");
+  assert.equal(await page.inputValue("#reason"), "private reason");
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  assert.equal(await page.locator(".row").count(), 0);
+  assert.equal(await page.inputValue("#reason"), "");
+  assert.ok(!(await page.textContent("body")).includes("private action"));
+  await page.fill("#code", code + "0");
+  await page.click("#enter");
+  await page.locator("#gate .error").waitFor();
+  assert.ok(await page.isHidden("main"));
+  assert.equal(await page.evaluate(() => localStorage.getItem("donot.items.v1")), raw);
+  await unlock(page);
+  assert.equal(await page.textContent("#rows .action"), "Do not private action");
+  await page.click("#lock");
+  assert.ok(await page.isHidden("main"));
+});
+
+test("offer push once after installation, subscribe on tap and allow opt-out", async t => {
+  const page = await open(t);
+  const requests = [];
+  const endpoint = "https://web.push.apple.com/example";
+  await page.addInitScript(endpoint => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+    Object.defineProperty(Notification, "permission", { value: "default" });
+    let subscription;
+    PushManager.prototype.getSubscription = async () => subscription;
+    PushManager.prototype.subscribe = async options => {
+      if (!options.userVisibleOnly || !options.applicationServerKey) throw Error();
+      return subscription = { endpoint, unsubscribe: async () => { subscription = null; } };
+    };
+  }, endpoint);
+  await page.context().route("**/api/reminders", route => {
+    const req = route.request();
+    if (req.method() === "GET") return route.fulfill({ json: { publicKey: "test" } });
+    requests.push([req.method(), req.postDataJSON()]);
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto(url);
+  await unlock(page, true);
+  assert.ok(await page.isHidden("#install"));
+  await page.locator("#toggle-reminder").waitFor();
+  assert.deepEqual(requests, []);
+  await page.click("#toggle-reminder");
+  await page.getByText("Turn off reminder", { exact: true }).waitFor();
+  const details = { endpoint, zone: "America/New_York" };
+  assert.deepEqual(requests, [["POST", details]]);
+  await page.click("#toggle-reminder");
+  await page.getByText("Your 10 PM reminder is off.").waitFor();
+  assert.deepEqual(requests[1], ["DELETE", details]);
+  await page.click("#later");
+  await page.click("#lock");
+  await unlock(page);
+  assert.ok(await page.isHidden("#reminders"));
+});
+
+test("installed updates preserve the current draft, work offline, and refresh when idle", async t => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const { createServer } = require("node:http");
+  const { once } = require("node:events");
+  const publicDir = path.join(__dirname, "site/public");
+  const current = require("./reminders/package.json").version;
+  let release = current;
+  const server = createServer((request, response) => {
+    const file = request.url.split("?")[0].slice(1) || "index.html";
+    if (!/^[\w-]+\.[a-z]+$/.test(file) || !fs.existsSync(path.join(publicDir, file))) {
+      return response.writeHead(404).end();
+    }
+    const types = { js: "text/javascript", html: "text/html", css: "text/css",
+      svg: "image/svg+xml", webmanifest: "application/manifest+json", png: "image/png" };
+    response.writeHead(200, { "Content-Type": types[file.split(".").pop()], "Cache-Control": "no-cache" });
+    const contents = fs.readFileSync(path.join(publicDir, file));
+    response.end(file.endsWith(".png") ? contents : contents.toString().replaceAll(current, release));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const page = await open(t);
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.goto("http://127.0.0.1:" + server.address().port);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await unlock(page, true);
+  await page.click("#later");
+  await page.click("#add");
+  await page.fill("#action", "lose a draft");
+
+  release = "99.0.1";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForFunction(() => !document.querySelector("#update").hidden);
+  assert.equal(await page.inputValue("#action"), "lose a draft");
+  await page.click("#save");
+  await page.locator(".row").waitFor();
+  await page.context().setOffline(true);
+  await page.click("#update");
+  await page.locator('meta[name=donot-version][content="99.0.1"]').waitFor({ state: "attached" });
+  await unlock(page);
+  assert.equal(await page.textContent("#rows .action"), "Do not lose a draft");
+  assert.ok(await page.isHidden("#update"));
+
+  await page.click("#lock");
+  release = "99.0.2";
+  await page.context().setOffline(false);
+  await page.locator('meta[name=donot-version][content="99.0.2"]').waitFor({ state: "attached" });
+  assert.ok(await page.isHidden("main"));
+});
+
+test("the Today ring reflects avoided, did it and unmarked shares", async t => {
+  const page = await open(t);
+  await page.goto(url);
+  await unlock(page, true);
+  for (const action of ["hit snooze", "order takeout", "scroll in bed", "stay up late"]) {
+    await page.click("#add");
+    await page.fill("#action", action);
+    await page.click("#save");
+    await page.locator("#editor").waitFor({ state: "hidden" });
+  }
+  const up = page.locator("#rows .vote:not(.down)");
+  await up.nth(0).click();
+  await up.nth(1).click();
+  await page.locator("#rows .vote.down").nth(2).click();
+  await page.locator('#did-arc[stroke-dasharray="25 100"]').waitFor({ state: "attached" });
+  assert.equal(await page.getAttribute("#avoided-arc", "stroke-dasharray"), "50 100");
+  assert.equal(await page.getAttribute("#did-arc", "stroke-dashoffset"), "-50");
+  assert.equal(await page.textContent(".progress strong"), "3/4");
+  await page.click(".progress");
+  assert.deepEqual(await page.locator("#breakdown b").allTextContents(), ["2 · 50%", "1 · 25%", "1 · 25%"]);
+  await page.click("#breakdown .close");
+  await up.nth(2).click();
+  await page.locator('#did-arc[stroke-dasharray="0 100"]').waitFor({ state: "attached" });
+  assert.equal(await page.getAttribute("#avoided-arc", "stroke-dasharray"), "75 100");
 });

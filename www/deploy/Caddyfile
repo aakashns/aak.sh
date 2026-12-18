@@ -51,6 +51,8 @@ http://deaddict.aak.sh {
 }
 
 http://donot.aak.sh {
+	reverse_proxy /api/reminders 127.0.0.1:44201
+	header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 	import static donot
 	header Cache-Control "no-cache, no-transform"
 }

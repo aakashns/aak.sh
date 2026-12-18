@@ -2,18 +2,28 @@ const install = document.getElementById("install");
 const standalone = matchMedia("(display-mode: standalone)");
 let invitation;
 
+let installed = false;
 function updateInstall() {
-  install.hidden = standalone.matches || navigator.standalone === true;
+  install.hidden = installed || standalone.matches || navigator.standalone === true;
 }
 updateInstall();
+navigator.getInstalledRelatedApps?.().then(apps => {
+  if (apps.some(app => app.platform === "webapp")) {
+    installed = true;
+    updateInstall();
+  }
+}).catch(() => {}); // Some browsers only expose standalone mode.
 standalone.addEventListener("change", updateInstall);
 window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault();
   invitation = event;
+  installed = false;
+  updateInstall();
 });
 window.addEventListener("appinstalled", () => {
   invitation = null;
-  install.hidden = true;
+  installed = true;
+  updateInstall();
 });
 
 function guide(installing) {
@@ -43,8 +53,46 @@ install.onclick = async () => {
   guide(true);
 };
 
+const version = document.querySelector('meta[name="donot-version"]').content;
+document.getElementById("version").textContent = "Do Not " + version;
+
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(() => {
+  const workers = navigator.serviceWorker;
+  const update = document.getElementById("update");
+  let registration;
+
+  // The active worker has a complete offline copy. Reload only on an idle
+  // lock screen, so an update can't erase an edit or a half-entered code.
+  function applyIfIdle() {
+    if (!update.hidden && !document.hidden && !document.getElementById("gate").hidden &&
+        !document.querySelector("dialog[open]") && !document.getElementById("code").value &&
+        !document.getElementById("repeat").value) location.reload();
+  }
+  workers.addEventListener("message", event => {
+    if (event.source !== workers.controller || !event.data?.version) return;
+    update.hidden = event.data.version === version;
+    applyIfIdle();
+  });
+  function getVersion() {
+    workers.controller?.postMessage("version");
+  }
+  workers.addEventListener("controllerchange", getVersion);
+
+  function check() {
+    if (document.hidden) return;
+    getVersion();
+    if (registration?.active && !registration.installing) {
+      registration.update().catch(() => {}); // Keep the working copy offline.
+    }
+  }
+
+  workers.register("/sw.js", { updateViaCache: "none" }).then(worker => {
+    registration = worker;
+    check();
+  }).catch(() => {
     console.warn("Do Not is unavailable offline.");
   });
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("online", check);
+  setInterval(check, 15 * 60 * 1000);
 }

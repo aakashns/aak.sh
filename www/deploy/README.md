@@ -1,9 +1,9 @@
 # aak.sh on rembox
 
 The user services here run Caddy on 127.0.0.1:44180, the dui release on
-127.0.0.1:44200, and an outbound Cloudflare Tunnel. The shared [Caddyfile](Caddyfile)
-routes by hostname and serves only individual public directories or the dui
-backend. It's independent of the system Caddy service and replaces the per-site
+127.0.0.1:44200, Do Not reminders on 127.0.0.1:44201, and an outbound Cloudflare Tunnel. The shared [Caddyfile](Caddyfile)
+routes by hostname and serves only individual public directories or the two local
+backends. It's independent of the system Caddy service and replaces the per-site
 Caddyfiles for this host. The personal site at aakashns.com is hosted separately.
 
 ## Update
@@ -25,6 +25,16 @@ directories, so expect a brief gap while rebuilding.
 ```sh
 (cd logspace/site && bun install --frozen-lockfile && bun run build)
 bash writui/site/build.sh
+```
+
+For Do Not reminder changes, use Node 24.2+ and the user service below. Its private systemd state directory holds SQLite subscriptions and the generated Web Push signing key. Keep the directory across updates. Losing the signing key requires subscribing again.
+
+```sh
+(cd donot/reminders && npm ci --omit=dev --ignore-scripts)
+install -Dm644 -t ~/.config/systemd/user www/deploy/aak-donot.service
+systemctl --user daemon-reload
+systemctl --user enable aak-donot
+systemctl --user restart aak-donot
 ```
 
 For a new dui release, install the published binary and restart the user service.
@@ -50,7 +60,7 @@ serves an old asset, purge that URL from the zone cache.
    disable it with `sudo systemctl disable --now caddy` because `aak-sites`
    runs its own instance.
 
-   Clone only main, then run the two builds and the dui install
+   Clone only main, then run the two builds, Do Not setup and the dui install
    command above from the repo root.
 
    ```sh

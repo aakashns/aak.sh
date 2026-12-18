@@ -3,27 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="donot-version" content="0.3.0">
   <title>Do Not — Daily habit tracker</title>
   <meta name="description" content="Track the things you want to avoid each day. Check in, reflect, and review your history offline. Your list stays on this device.">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Do Not">
   <link rel="canonical" href="https://donot.aak.sh/">
-  <link rel="manifest" href="/app.webmanifest">
-  <link rel="icon" href="/favicon.png" type="image/png">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/app.webmanifest?v=0.3.0">
+  <link rel="icon" href="/favicon.png?v=0.3.0" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=0.3.0">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://donot.aak.sh/">
   <meta property="og:title" content="Do Not — Daily habit tracker">
   <meta property="og:description" content="A daily checklist for things you want to avoid. Works offline and keeps your history on this device.">
-  <meta property="og:image" content="https://donot.aak.sh/social.png">
+  <meta property="og:image" content="https://donot.aak.sh/social.png?v=0.3.0">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Do Not showing a daily checklist with thumbs down and thumbs up controls.">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.js"></script>
-  <script defer src="/install.js"></script>
+  <link rel="stylesheet" href="/style.css?v=0.3.0">
+  <script type="module" src="/app.js?v=0.3.0"></script>
+  <script defer src="/install.js?v=0.3.0"></script>
 </head>
 <body>
   <svg width="0" height="0" class="symbols" aria-hidden="true">
@@ -35,35 +36,61 @@
   </svg>
   <header>
     <div class="brand">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 8.6A9 9 0 1 1 13 3.1M8 11.5l3.5 3.5L21 4.5"/></svg>
+      <img src="/mark.svg?v=0.3.0" alt="" width="28" height="28">
       Do Not
     </div>
-    <button id="install" class="pill">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-      Install app
+    <button id="update" class="pill" hidden>Update</button>
+    <button id="reminder" class="circle" aria-label="Daily reminder" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2.5 6 2.5 8h-17C3.5 15 6 14 6 9ZM10 21h4"/></svg>
+    </button>
+    <button id="lock" class="circle" aria-label="Lock list" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>
     </button>
     <button id="help" class="circle" aria-label="How to use Do Not">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 1 1 6 3.5c-1.5.9-2 1.2-2 3M12 19h.01"/></svg>
     </button>
   </header>
-  <main>
-    <noscript>Enable JavaScript to use Do Not.</noscript>
+  <button id="install" aria-label="Add to Home Screen" hidden>
+    <img src="/icon-192.png?v=0.3.0" width="44" height="44" alt="">
+    <span>Add to Home Screen<small>Quick access and 10 PM reminders</small></span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-4 4 4-4 4 4M8 10H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-3"/></svg>
+  </button>
+  <noscript>Enable JavaScript to use Do Not.</noscript>
+  <form id="gate" hidden autocomplete="off">
+    <div class="padlock" aria-hidden="true">
+      <svg viewBox="0 0 80 88">
+        <path d="M21 41V26a19 19 0 1 1 38 0v15" stroke="#bcbcc4" stroke-width="9"/>
+        <rect x="7" y="33" width="66" height="50" rx="13" fill="#f8f8fa"/>
+        <path d="M40 54v11" stroke="#161619" stroke-width="7"/><circle cx="40" cy="54" r="5" stroke="none" fill="#161619"/>
+      </svg>
+      <img src="/mark.svg?v=0.3.0" width="34" height="34" alt="">
+    </div>
+    <h1 id="gate-title">Create a passcode</h1>
+    <p id="gate-note"></p>
+    <input id="code" aria-label="Passcode" type="password" inputmode="numeric" autocomplete="off" placeholder="Passcode" required maxlength="64">
+    <input id="repeat" aria-label="Confirm passcode" type="password" inputmode="numeric" autocomplete="off" placeholder="Confirm passcode" maxlength="64">
+    <p role="alert" class="error"></p>
+    <button class="primary" id="enter">Set passcode</button>
+    <p id="warning">Keep it safe. A forgotten passcode can’t be recovered.</p>
+  </form>
+  <main hidden>
     <p role="alert" class="error"></p>
     <section aria-labelledby="today">
       <div class="heading">
         <div><h1 id="today">Today</h1><time></time></div>
-        <div class="progress" aria-live="polite">
+        <button class="progress" aria-live="polite" aria-haspopup="dialog" title="Today’s breakdown">
           <svg viewBox="0 0 68 68" aria-hidden="true">
             <circle cx="34" cy="34" r="30"/>
-            <circle id="arc" cx="34" cy="34" r="30" pathLength="1" stroke-dasharray="0 1"/>
+            <circle id="avoided-arc" cx="34" cy="34" r="30" pathLength="100" stroke-dasharray="0 100"/>
+            <circle id="did-arc" cx="34" cy="34" r="30" pathLength="100" stroke-dasharray="0 100"/>
           </svg>
           <strong></strong>
-        </div>
+        </button>
       </div>
       <div id="today-list" class="list empty">
         <div id="rows"></div>
         <div id="welcome">
-          <img src="/checklist.svg" width="226" height="140" alt="">
+          <img src="/checklist.svg?v=0.3.0" width="226" height="140" alt="">
           <h2>What do you want to avoid?</h2>
           <p>Start with one thing, like hitting snooze<br>or scrolling in bed.</p>
         </div>
@@ -84,6 +111,15 @@
     </section>
   </main>
 
+  <dialog id="breakdown" aria-labelledby="breakdown-title">
+    <div class="bar">
+      <h2 id="breakdown-title">Today’s breakdown</h2>
+      <button class="close circle" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <p class="green">I avoided it <b id="avoided-count"></b></p>
+    <p class="red">I did it <b id="did-count"></b></p>
+    <p>Unmarked <b id="unmarked-count"></b></p>
+  </dialog>
   <template id="row">
     <div class="row">
       <button class="action"></button>
@@ -130,8 +166,21 @@
       <p id="other">Open your browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>. In Safari on Mac, choose <b>File → Add to Dock</b>.</p>
       <p>Open Do Not from its new icon before adding items. The installed app may have separate storage from this tab.</p>
     </div>
+    <h3>Daily reminder</h3>
+    <p>After installing, open Do Not from its icon and tap the bell to manage your 10 PM reminder.</p>
     <h3>Saved on this device</h3>
-    <p>Your list is saved in local storage without an app lock, account, or sync. Clearing site data erases your history.</p>
+    <p>Your passcode encrypts this device’s list. Do Not locks when you leave the app or tap the lock. There’s no recovery or sync. Clearing site data erases your history.</p>
+    <p id="version"></p>
+  </dialog>
+  <dialog id="reminders" aria-labelledby="reminder-title">
+    <div class="bar">
+      <h2 id="reminder-title">Daily reminder</h2>
+      <button class="close circle" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <p id="reminder-message" role="status"></p>
+    <p id="reminder-privacy">Only your time zone and push address go to the reminder service. Notifications never include list items.</p>
+    <button id="toggle-reminder" class="primary">Enable reminder</button>
+    <button id="later" class="close">Not now</button>
   </dialog>
 </body>
 </html>
