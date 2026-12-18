@@ -2,18 +2,28 @@ const install = document.getElementById("install");
 const standalone = matchMedia("(display-mode: standalone)");
 let invitation;
 
+let installed = false;
 function updateInstall() {
-  install.hidden = standalone.matches || navigator.standalone === true;
+  install.hidden = installed || standalone.matches || navigator.standalone === true;
 }
 updateInstall();
+navigator.getInstalledRelatedApps?.().then(apps => {
+  if (apps.some(app => app.platform === "webapp")) {
+    installed = true;
+    updateInstall();
+  }
+}).catch(() => {}); // Some browsers only expose standalone mode.
 standalone.addEventListener("change", updateInstall);
 window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault();
   invitation = event;
+  installed = false;
+  updateInstall();
 });
 window.addEventListener("appinstalled", () => {
   invitation = null;
-  install.hidden = true;
+  installed = true;
+  updateInstall();
 });
 
 function guide(installing) {

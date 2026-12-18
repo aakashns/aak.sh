@@ -1,7 +1,8 @@
+import { inspect, openVault, storageKey, writeVault } from "./vault.js";
+import { offerReminder } from "./reminders.js";
 import { actionFrom, active, dateFor, localDay, remove, toggle } from "./checklist.js";
 
 const $ = selector => document.querySelector(selector);
-const key = "donot.items.v1";
 const pageSize = 14;
 const format = options => new Intl.DateTimeFormat("en-US", {
   weekday: "long", day: "numeric", timeZone: "UTC", ...options,
@@ -12,46 +13,113 @@ let today = localDay();
 let daysShown = pageSize;
 let items = [];
 
-function read() {
-  const data = JSON.parse(localStorage.getItem(key) ?? "[]");
-  if (!Array.isArray(data) || !data.every(item =>
-    typeof item?.id === "string" && typeof item.action === "string" &&
-    Number.isSafeInteger(item.start) && item.outcomes && typeof item.outcomes === "object"
-  )) throw new Error("Invalid checklist");
-  return data;
+let vault;
+let generation = 0;
+let setup;
+const gate = $("#gate");
+
+function lock() {
+  generation++;
+  vault = null;
+  items = [];
+  editing = null;
+  daysShown = pageSize;
+  $("main").hidden = $("#lock").hidden = $("#reminder").hidden = true;
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+  $("#editor form").reset();
+  $("#item-title").textContent = "";
+  $("#rows").replaceChildren();
+  $("#days").replaceChildren();
+  updateCount($(".progress strong"), today, []);
+  gate.reset();
+  gate.hidden = false;
+  $("#gate .error").textContent = "";
+  try {
+    const state = inspect();
+    setup = state.setup;
+    $("#gate-title").textContent = setup ? "Create a passcode" : "Unlock Do Not";
+    $("#gate-note").textContent = setup
+      ? (state.migrating ? "Use at least 6 digits to encrypt your existing list and history on this device."
+        : "Use at least 6 digits to encrypt your list on this device.")
+      : "Enter your passcode to open your list.";
+    $("#repeat").hidden = $("#warning").hidden = !setup;
+    $("#enter").textContent = setup ? "Set passcode" : "Unlock";
+    $("#enter").disabled = false;
+  } catch {
+    $("#gate-title").textContent = "List unavailable";
+    $("#gate-note").textContent = "Check your browser’s storage permissions and reload.";
+    $("#enter").disabled = true;
+  }
 }
 
-function refresh() {
-  try {
-    items = read();
-    $("main .error").textContent = "";
-    $("#add").disabled = false;
-  } catch {
-    $("#add").disabled = true;
-    $("main .error").textContent = "Couldn’t read your list. Check site storage permissions and reload.";
+gate.onsubmit = async event => {
+  event.preventDefault();
+  const code = $("#code").value;
+  const error = $("#gate .error");
+  if (!/^[0-9]{6,64}$/.test(code)) {
+    error.textContent = "Use at least 6 digits.";
     return;
   }
-  render();
-}
-
-// Apply edits to the latest copy and update the screen only after a successful write.
-function save(change, scope = $("main")) {
-  const error = scope.querySelector(".error");
+  if (setup && code !== $("#repeat").value) {
+    error.textContent = "The passcodes don’t match. Try again.";
+    return;
+  }
+  const attempt = generation;
+  $("#enter").disabled = true;
+  error.textContent = "";
   try {
-    const next = read();
+    const opened = await openVault(code, setup);
+    if (generation !== attempt) {
+      // Setup may have completed while the page was in the background.
+      if (setup && !vault) lock();
+      return;
+    }
+    vault = opened.vault;
+    items = opened.items;
+  } catch {
+    if (generation !== attempt) return;
+    error.textContent = setup ? "Couldn’t encrypt your list. Check site storage and try again."
+      : "Couldn’t unlock your list. Check your passcode and try again.";
+    gate.reset();
+    $("#enter").disabled = false;
+    $("#code").focus();
+    return;
+  }
+  gate.reset();
+  gate.hidden = true;
+  $("main").hidden = $("#lock").hidden = $("#reminder").hidden = false;
+  $("main .error").textContent = "";
+  render();
+  offerReminder();
+};
+
+$("#lock").onclick = lock;
+
+// Serialize edits so rapid taps can't overwrite each other during encryption.
+let pending = Promise.resolve();
+function save(change, scope = $("main")) {
+  const current = vault;
+  pending = pending.then(async () => {
+    if (!current || current !== vault) return false;
+    const error = scope.querySelector(".error");
+    const next = structuredClone(items);
     const message = change(next);
     if (message) {
       error.textContent = message;
       return false;
     }
-    localStorage.setItem(key, JSON.stringify(next));
+    try {
+      await writeVault(current, next);
+    } catch {
+      error.textContent = "Couldn’t save. Check storage permissions and try again.";
+      return false;
+    }
+    if (current !== vault) return false;
     items = next;
     error.textContent = "";
     return true;
-  } catch {
-    error.textContent = "Couldn’t save. Check available storage and site permissions, then try again.";
-    return false;
-  }
+  });
+  return pending;
 }
 
 function updateCount(node, day, list) {
@@ -72,9 +140,9 @@ function setOutcome(row, outcome) {
   }
 }
 
-function record(id, day, outcome, row, count) {
+async function record(id, day, outcome, row, count) {
   let item;
-  const saved = save(next => {
+  const saved = await save(next => {
     item = next.find(entry => entry.id === id);
     if (item) toggle(item, day, outcome);
   });
@@ -164,12 +232,13 @@ function edit(id, day) {
 
 $("#add").onclick = () => edit();
 action.oninput = () => { $("#save").disabled = !actionFrom(action.value); };
-$("form").onsubmit = event => {
+$("#editor form").onsubmit = async event => {
   event.preventDefault();
   const text = actionFrom(action.value);
   if (!editing && !text) return;
   const reflection = { feeling: $("#feeling").value, reason: $("#reason").value };
-  if (save(next => {
+  $("#save").disabled = true;
+  if (await save(next => {
     if (editing) {
       const item = next.find(item => item.id === editing);
       if (!item) return "This item was removed in another tab.";
@@ -181,14 +250,15 @@ $("form").onsubmit = event => {
     editor.close();
     render();
   }
+  $("#save").disabled = false;
 };
 
 $("#remove").onclick = () => {
   $("#confirm .error").textContent = "";
   removal.showModal();
 };
-$("#delete").onclick = () => {
-  if (save(next => {
+$("#delete").onclick = async () => {
+  if (await save(next => {
     const item = next.find(entry => entry.id === editing);
     if (item) remove(next, item, localDay());
   }, removal)) {
@@ -205,20 +275,24 @@ for (const button of document.querySelectorAll(".close")) {
 let rollover;
 function checkDate() {
   clearTimeout(rollover);
-  if (today !== localDay()) render();
+  if (vault && today !== localDay()) render();
   const midnight = new Date();
   midnight.setHours(24, 0, 0, 0);
   rollover = setTimeout(checkDate, Math.max(1, midnight - Date.now()));
 }
 
 window.addEventListener("storage", event => {
-  if (event.key === key || event.key === null) refresh();
+  if (event.key === storageKey || event.key === null) lock();
 });
+window.addEventListener("pagehide", lock);
 window.addEventListener("pageshow", event => {
-  if (event.persisted) refresh();
+  if (event.persisted) lock();
   checkDate();
 });
-document.addEventListener("visibilitychange", checkDate);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) lock();
+  else checkDate();
+});
 window.addEventListener("focus", checkDate);
-refresh();
+lock();
 checkDate();

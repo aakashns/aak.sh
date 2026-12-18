@@ -1,0 +1,16 @@
+[Unit]
+Description=Do Not daily Web Push reminders
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/prod/aak.sh/donot/reminders
+ExecStart=%h/.local/share/vite-plus/bin/node service.js
+StateDirectory=donot
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

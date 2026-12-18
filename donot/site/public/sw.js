@@ -1,6 +1,7 @@
-const cacheName = "donot-0.2.0";
+const cacheName = "donot-0.3.0";
 const shell = [
   "/", "/style.css", "/app.js", "/checklist.js", "/install.js", "/checklist.svg",
+  "/mark.svg", "/vault.js", "/reminders.js",
   "/app.webmanifest", "/apple-touch-icon.png", "/favicon.png", "/icon-192.png", "/icon-512.png",
 ];
 
@@ -25,5 +26,21 @@ self.addEventListener("fetch", event => {
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     return (await cache.match(path)) || fetch(event.request);
+  })());
+});
+
+self.addEventListener("push", event => {
+  event.waitUntil(self.registration.showNotification("Do Not", {
+    body: "Time for your daily check-in.",
+    icon: "/icon-192.png",
+    tag: "daily-check-in",
+  }));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const [window] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    return window ? window.focus() : self.clients.openWindow("/");
   })());
 });

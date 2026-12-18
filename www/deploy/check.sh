@@ -25,6 +25,7 @@ for project in collager deaddict donot mailmenu modeltrack rembox screentimer wr
 done
 check_file donot.aak.sh /sw.js donot/site/public/sw.js
 check_file donot.aak.sh /app.webmanifest donot/site/public/app.webmanifest
+request donot.aak.sh /api/reminders | jq -e '.publicKey | length == 87' >/dev/null
 check_file logspace.aak.sh / logspace/site/dist/index.html
 for project in logspace rembox writui; do
   check_file "$project.aak.sh" /install.sh "$project/site/public/install.sh"
