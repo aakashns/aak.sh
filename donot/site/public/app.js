@@ -1,0 +1,224 @@
+import { actionFrom, active, dateFor, localDay, remove, toggle } from "./checklist.js";
+
+const $ = selector => document.querySelector(selector);
+const key = "donot.items.v1";
+const pageSize = 14;
+const format = options => new Intl.DateTimeFormat("en-US", {
+  weekday: "long", day: "numeric", timeZone: "UTC", ...options,
+});
+const todayFormat = format({ month: "long" });
+const pastFormat = format({ month: "short", year: "numeric" });
+let today = localDay();
+let daysShown = pageSize;
+let items = [];
+
+function read() {
+  const data = JSON.parse(localStorage.getItem(key) ?? "[]");
+  if (!Array.isArray(data) || !data.every(item =>
+    typeof item?.id === "string" && typeof item.action === "string" &&
+    Number.isSafeInteger(item.start) && item.outcomes && typeof item.outcomes === "object"
+  )) throw new Error("Invalid checklist");
+  return data;
+}
+
+function refresh() {
+  try {
+    items = read();
+    $("main .error").textContent = "";
+    $("#add").disabled = false;
+  } catch {
+    $("#add").disabled = true;
+    $("main .error").textContent = "Couldn’t read your list. Check site storage permissions and reload.";
+    return;
+  }
+  render();
+}
+
+// Apply edits to the latest copy and update the screen only after a successful write.
+function save(change, scope = $("main")) {
+  const error = scope.querySelector(".error");
+  try {
+    const next = read();
+    const message = change(next);
+    if (message) {
+      error.textContent = message;
+      return false;
+    }
+    localStorage.setItem(key, JSON.stringify(next));
+    items = next;
+    error.textContent = "";
+    return true;
+  } catch {
+    error.textContent = "Couldn’t save. Check available storage and site permissions, then try again.";
+    return false;
+  }
+}
+
+function updateCount(node, day, list) {
+  const count = list.filter(item => item.outcomes[day]).length;
+  node.textContent = count + "/" + list.length;
+  node.setAttribute("aria-label", count + " of " + list.length + " recorded");
+  if (day === today) {
+    const fraction = count / list.length || 0;
+    $("#arc").setAttribute("stroke-dasharray", fraction + " 1");
+    $("#arc").style.visibility = fraction ? "visible" : "hidden";
+  }
+}
+
+function setOutcome(row, outcome) {
+  row.dataset.outcome = outcome || "";
+  for (const button of row.querySelectorAll(".vote")) {
+    button.setAttribute("aria-pressed", button.dataset.outcome === outcome);
+  }
+}
+
+function record(id, day, outcome, row, count) {
+  let item;
+  const saved = save(next => {
+    item = next.find(entry => entry.id === id);
+    if (item) toggle(item, day, outcome);
+  });
+  if (!saved) return;
+  if (!item || !active(item, day)) return render();
+  setOutcome(row, item.outcomes[day]);
+  updateCount(count, day, items.filter(entry => active(entry, day)));
+}
+
+function renderRows(container, day, count) {
+  const list = items.filter(item => active(item, day));
+  container.replaceChildren();
+  updateCount(count, day, list);
+  if (day !== today && !list.length) {
+    count.hidden = true;
+    container.textContent = "No items";
+  }
+  for (const item of list) {
+    const row = $("#row").content.firstElementChild.cloneNode(true);
+    const action = row.querySelector(".action");
+    action.textContent = "Do not " + item.action;
+    action.onclick = () => edit(item.id, day);
+    setOutcome(row, item.outcomes[day]);
+    for (const vote of row.querySelectorAll(".vote")) {
+      const outcome = vote.dataset.outcome;
+      const label = outcome === "avoided" ? "I avoided it" : "I did it";
+      vote.setAttribute("aria-label", label + ", " + item.action);
+      vote.title = label;
+      vote.onclick = () => record(item.id, day, outcome, row, count);
+    }
+    container.append(row);
+  }
+  return list.length;
+}
+
+function render() {
+  today = localDay();
+  $("time").textContent = todayFormat.format(dateFor(today));
+  $("time").dateTime = dateFor(today).toISOString().slice(0, 10);
+  const hasItems = renderRows($("#rows"), today, $(".progress strong")) > 0;
+  $("#welcome").hidden = hasItems;
+  $("#legend").hidden = !hasItems;
+  $("#today-list").classList.toggle("empty", !hasItems);
+
+  const start = items.reduce((first, item) => Math.min(first, item.start), today);
+  $("#no-history").hidden = start < today;
+  $("#days").replaceChildren();
+  for (let day = today - 1; day >= Math.max(start, today - daysShown); day--) {
+    const heading = document.createElement("h3");
+    const count = document.createElement("span");
+    heading.append(pastFormat.format(dateFor(day)), count);
+    const list = document.createElement("div");
+    list.className = "list";
+    renderRows(list, day, count);
+    $("#days").append(heading, list);
+  }
+  $("#more").hidden = today - daysShown <= start;
+}
+
+$("#more").onclick = () => {
+  daysShown += pageSize;
+  render();
+};
+
+const editor = $("#editor");
+const removal = $("#confirm");
+const action = $("#action");
+let editing;
+
+function edit(id, day) {
+  const item = items.find(entry => entry.id === id);
+  editing = id;
+  $("#editor-title").textContent = item ? "Reflection" : "New item";
+  $("#new-item").hidden = !!item;
+  $("#item-title").hidden = !item;
+  $("#item-title").textContent = item ? "Do not " + item.action : "";
+  action.value = "";
+  $("#feeling").value = item?.feeling || "";
+  $("#reason").value = item?.reason || "";
+  $("#save").textContent = item ? "Save" : "Add item";
+  $("#save").disabled = !item;
+  $("#remove").hidden = !item || day !== today;
+  $("#editor .error").textContent = "";
+  editor.showModal();
+  if (!item) action.focus();
+}
+
+$("#add").onclick = () => edit();
+action.oninput = () => { $("#save").disabled = !actionFrom(action.value); };
+$("form").onsubmit = event => {
+  event.preventDefault();
+  const text = actionFrom(action.value);
+  if (!editing && !text) return;
+  const reflection = { feeling: $("#feeling").value, reason: $("#reason").value };
+  if (save(next => {
+    if (editing) {
+      const item = next.find(item => item.id === editing);
+      if (!item) return "This item was removed in another tab.";
+      Object.assign(item, reflection);
+    } else {
+      next.push({ id: crypto.randomUUID(), action: text, start: localDay(), outcomes: {}, ...reflection });
+    }
+  }, editor)) {
+    editor.close();
+    render();
+  }
+};
+
+$("#remove").onclick = () => {
+  $("#confirm .error").textContent = "";
+  removal.showModal();
+};
+$("#delete").onclick = () => {
+  if (save(next => {
+    const item = next.find(entry => entry.id === editing);
+    if (item) remove(next, item, localDay());
+  }, removal)) {
+    removal.close();
+    editor.close();
+    render();
+  }
+};
+
+for (const button of document.querySelectorAll(".close")) {
+  button.onclick = () => button.closest("dialog").close();
+}
+
+let rollover;
+function checkDate() {
+  clearTimeout(rollover);
+  if (today !== localDay()) render();
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  rollover = setTimeout(checkDate, Math.max(1, midnight - Date.now()));
+}
+
+window.addEventListener("storage", event => {
+  if (event.key === key || event.key === null) refresh();
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted) refresh();
+  checkDate();
+});
+document.addEventListener("visibilitychange", checkDate);
+window.addEventListener("focus", checkDate);
+refresh();
+checkDate();

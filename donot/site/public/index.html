@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Do Not — Daily habit tracker</title>
+  <meta name="description" content="Track the things you want to avoid each day. Check in, reflect, and review your history offline. Your list stays on this device.">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Do Not">
+  <link rel="canonical" href="https://donot.aak.sh/">
+  <link rel="manifest" href="/app.webmanifest">
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://donot.aak.sh/">
+  <meta property="og:title" content="Do Not — Daily habit tracker">
+  <meta property="og:description" content="A daily checklist for things you want to avoid. Works offline and keeps your history on this device.">
+  <meta property="og:image" content="https://donot.aak.sh/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Do Not showing a daily checklist with thumbs down and thumbs up controls.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+  <script defer src="/install.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" class="symbols" aria-hidden="true">
+    <symbol id="thumb" viewBox="0 0 24 24">
+      <path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3Zm0 0c3.2-2.7 4.3-5 4.8-7.3.2-.9 1-1.1 1.8-.9 2.8.8 2 4.5 1.5 7.2H20a2.2 2.2 0 0 1 2.1 2.7l-1.7 7A3 3 0 0 1 17.5 21H7"/>
+    </symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 8.6A9 9 0 1 1 13 3.1M8 11.5l3.5 3.5L21 4.5"/></svg>
+      Do Not
+    </div>
+    <button id="install" class="pill">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+      Install app
+    </button>
+    <button id="help" class="circle" aria-label="How to use Do Not">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 1 1 6 3.5c-1.5.9-2 1.2-2 3M12 19h.01"/></svg>
+    </button>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to use Do Not.</noscript>
+    <p role="alert" class="error"></p>
+    <section aria-labelledby="today">
+      <div class="heading">
+        <div><h1 id="today">Today</h1><time></time></div>
+        <div class="progress" aria-live="polite">
+          <svg viewBox="0 0 68 68" aria-hidden="true">
+            <circle cx="34" cy="34" r="30"/>
+            <circle id="arc" cx="34" cy="34" r="30" pathLength="1" stroke-dasharray="0 1"/>
+          </svg>
+          <strong></strong>
+        </div>
+      </div>
+      <div id="today-list" class="list empty">
+        <div id="rows"></div>
+        <div id="welcome">
+          <img src="/checklist.svg" width="226" height="140" alt="">
+          <h2>What do you want to avoid?</h2>
+          <p>Start with one thing, like hitting snooze<br>or scrolling in bed.</p>
+        </div>
+        <button id="add"><svg aria-hidden="true"><use href="#plus"/></svg>Add item</button>
+      </div>
+      <div id="legend" hidden>
+        <span><svg class="down" aria-hidden="true"><use href="#thumb"/></svg>I did it</span>
+        <span><svg aria-hidden="true"><use href="#thumb"/></svg>I avoided it</span>
+      </div>
+    </section>
+    <section aria-labelledby="history" class="history">
+      <h2 id="history">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v5h5M3.4 10a9 9 0 1 1 1 7M12 7.5V12l3 2"/></svg>History
+      </h2>
+      <p id="no-history">Past days will appear here after midnight.</p>
+      <div id="days"></div>
+      <button id="more" class="pill" hidden>Show earlier days</button>
+    </section>
+  </main>
+
+  <template id="row">
+    <div class="row">
+      <button class="action"></button>
+      <button class="vote down" data-outcome="didIt"><svg aria-hidden="true"><use href="#thumb"/></svg></button>
+      <button class="vote" data-outcome="avoided"><svg aria-hidden="true"><use href="#thumb"/></svg></button>
+    </div>
+  </template>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form autocomplete="off">
+      <div class="bar">
+        <h2 id="editor-title">New item</h2>
+        <button type="button" class="close circle" aria-label="Cancel"><svg aria-hidden="true"><use href="#close"/></svg></button>
+      </div>
+      <label id="new-item">Do not <input id="action" aria-label="Action" placeholder="hit snooze" autocapitalize="none" maxlength="200"></label>
+      <strong id="item-title"></strong>
+      <label>How does doing it make you feel?<textarea id="feeling" rows="2" placeholder="Optional"></textarea></label>
+      <label>Why do you want to stop doing it?<textarea id="reason" rows="2" placeholder="Optional"></textarea></label>
+      <p role="alert" class="error"></p>
+      <button id="save" class="primary">Add item</button>
+      <button id="remove" type="button">Remove item</button>
+    </form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="remove-title">
+    <h2 id="remove-title">Remove from today onward?</h2>
+    <p>Earlier dates will stay in your history.</p>
+    <p role="alert" class="error"></p>
+    <div class="bar">
+      <button class="close pill" autofocus>Cancel</button>
+      <button id="delete" class="pill">Remove item</button>
+    </div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="bar">
+      <h2 id="guide-title">How to use Do Not</h2>
+      <button class="close circle" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div id="instructions">
+      <p>Add things you want to avoid. Each day starts fresh at local midnight.</p>
+      <p>Tap <b class="red">thumbs down</b> if you did it or <b class="green">thumbs up</b> if you avoided it. Both count toward the ring. Tap again to clear.</p>
+      <p>Correct earlier days in History. Tap an item to edit its reflections across all dates. Remove it from Today to stop tracking it.</p>
+    </div>
+    <div id="install-help" hidden>
+      <p id="apple">In Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</p>
+      <p id="other">Open your browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>. In Safari on Mac, choose <b>File → Add to Dock</b>.</p>
+      <p>Open Do Not from its new icon before adding items. The installed app may have separate storage from this tab.</p>
+    </div>
+    <h3>Saved on this device</h3>
+    <p>Your list is saved in local storage without an app lock, account, or sync. Clearing site data erases your history.</p>
+  </dialog>
+</body>
+</html>
