@@ -12,6 +12,11 @@ async function unlock(page, setup = false) {
   await page.locator("main").waitFor();
 }
 
+async function start(page) {
+  await page.getByRole("button", { name: "Get started" }).click();
+  await unlock(page, true);
+}
+
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => browser?.close());
@@ -26,11 +31,34 @@ async function open(t, options = {}) {
   return page;
 }
 
+test("first launch explains Do Not before setup and skips the intro once protected", async t => {
+  const page = await open(t);
+  await page.goto(url);
+  await page.locator("#intro").waitFor();
+  assert.match(await page.textContent("#intro-title"), /habits/);
+  assert.ok(await page.isHidden("#gate"));
+  assert.ok(await page.isHidden("main"));
+  assert.equal(await page.evaluate(() => localStorage.getItem("donot.items.v1")), null);
+
+  await page.click("#start");
+  assert.ok(await page.isHidden("#intro"));
+  assert.equal(await page.textContent("#gate-title"), "Create a passcode");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "code");
+  assert.ok(await page.isVisible("#repeat"));
+  assert.doesNotMatch(await page.textContent("#gate"), /keep it safe|recover/i);
+  await unlock(page, true);
+  await page.reload();
+  await page.locator("#gate").waitFor();
+  assert.equal(await page.textContent("#gate-title"), "Unlock Do Not");
+  assert.ok(await page.isHidden("#intro"));
+  assert.ok(await page.isHidden("#repeat"));
+});
+
 test("daily responses, missed days, reflections, and removal across spring DST", async t => {
   const page = await open(t);
   await page.clock.install({ time: new Date("2026-03-08T04:59:00Z") });
   await page.goto(url);
-  await unlock(page, true);
+  await start(page);
   assert.equal(await page.textContent("time"), "Saturday, March 7");
   await page.click("#add");
   await page.fill("#action", " Do not ");
@@ -88,7 +116,7 @@ test("installed assets, Home Screen instructions, and offline editing", async t 
   await page.goto(url);
   assert.ok(await page.isVisible("#install"));
   assert.equal(await page.locator("#install").evaluate(el => getComputedStyle(el).position), "fixed");
-  await unlock(page, true);
+  await start(page);
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await page.click("#install");
   await page.locator("#apple").waitFor();
@@ -116,7 +144,7 @@ test("installed assets, Home Screen instructions, and offline editing", async t 
 test("failed local storage writes leave the draft available for retry", async t => {
   const page = await open(t);
   await page.goto(url);
-  await unlock(page, true);
+  await start(page);
   await page.evaluate(() => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = () => {
@@ -143,6 +171,8 @@ test("migrate in place, keep the original after failed setup, and clear the UI o
   await page.evaluate(data => localStorage.setItem("donot.items.v1", data), legacy);
   await page.reload();
   assert.equal(await page.locator(".row").count(), 0);
+  assert.ok(await page.isHidden("#intro"));
+  assert.ok(await page.isVisible("#gate"));
   assert.match(await page.textContent("#gate-note"), /existing list/);
   await page.evaluate(() => {
     Storage.prototype.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); };
@@ -195,7 +225,7 @@ test("offer push once after installation, subscribe on tap and allow opt-out", a
     return route.fulfill({ status: 204 });
   });
   await page.goto(url);
-  await unlock(page, true);
+  await start(page);
   assert.ok(await page.isHidden("#install"));
   await page.locator("#toggle-reminder").waitFor();
   assert.deepEqual(requests, []);
@@ -238,7 +268,7 @@ test("installed updates preserve the current draft, work offline, and refresh wh
   await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
   await page.goto("http://127.0.0.1:" + server.address().port);
   await page.waitForFunction(() => navigator.serviceWorker.controller);
-  await unlock(page, true);
+  await start(page);
   await page.click("#later");
   await page.click("#add");
   await page.fill("#action", "lose a draft");
@@ -266,7 +296,7 @@ test("installed updates preserve the current draft, work offline, and refresh wh
 test("the Today ring reflects avoided, did it and unmarked shares", async t => {
   const page = await open(t);
   await page.goto(url);
-  await unlock(page, true);
+  await start(page);
   for (const action of ["hit snooze", "order takeout", "scroll in bed", "stay up late"]) {
     await page.click("#add");
     await page.fill("#action", action);
