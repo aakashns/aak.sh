@@ -215,7 +215,16 @@ textarea { width: 100%; margin-top: 9px; padding: 12px 14px; display: block; res
 #intro, #gate { width: min(100%, 340px); margin: clamp(32px, 10vh, 110px) auto 0; text-align: center; }
 #intro img { display: block; width: min(100%, 260px); height: auto; margin: 0 auto 24px; }
 #intro h1 { font-size: clamp(30px, 8.5vw, 36px); text-wrap: balance; }
-#intro p { margin: 16px auto 28px; max-width: 310px; text-wrap: balance; }
+#intro ul {
+  width: fit-content;
+  margin: 26px auto 32px;
+  padding: 0;
+  color: #c6c6cc;
+  text-align: left;
+}
+#intro li { display: flex; align-items: center; gap: 12px; }
+#intro li + li { margin-top: 14px; }
+#intro li svg { width: 20px; height: 20px; stroke-width: 1.8; color: var(--muted); }
 #gate h1 { font-size: 30px; }
 #gate-note { margin: 12px auto 24px; max-width: 310px; }
 #gate input {
@@ -265,11 +274,27 @@ html:has(#install:not([hidden])) { scroll-padding-bottom: calc(106px + env(safe-
   #install { gap: 8px; padding-inline: 10px; }
   #install small { font-size: 12px; }
 }
+@media (max-width: 365px) {
+  #intro ul { font-size: 14px; }
+  #intro li { gap: 9px; }
+}
+@media (max-height: 760px) {
+  #intro { margin-top: 32px; }
+  #intro img { width: 205px; margin-bottom: 18px; }
+}
 @media (max-height: 680px) {
   #intro, #gate { margin-top: 20px; }
-  #intro img { width: 190px; margin-bottom: 16px; }
+  #intro img { width: 170px; margin-bottom: 12px; }
+  #intro ul { margin: 18px auto 22px; }
+  #intro li + li { margin-top: 10px; }
+  #start { margin-top: 0; }
   .padlock { height: 54px; width: 50px; margin-bottom: 14px; }
   .padlock img { width: 24px; height: 24px; }
+}
+
+@media (max-height: 600px) {
+  #intro { margin-top: 10px; }
+  #intro img { width: 142px; }
 }
 
 #update { color: var(--green); padding-inline: 12px; }
