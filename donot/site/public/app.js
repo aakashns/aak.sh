@@ -1,6 +1,6 @@
-import { inspect, openVault, storageKey, writeVault } from "./vault.js";
-import { offerReminder } from "./reminders.js";
-import { actionFrom, active, dateFor, localDay, remove, toggle } from "./checklist.js";
+import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.3.0";
+import { offerReminder } from "./reminders.js?v=0.3.0";
+import { actionFrom, active, dateFor, localDay, remove, toggle } from "./checklist.js?v=0.3.0";
 
 const $ = selector => document.querySelector(selector);
 const pageSize = 14;
@@ -97,6 +97,11 @@ $("#lock").onclick = lock;
 
 // Serialize edits so rapid taps can't overwrite each other during encryption.
 let pending = Promise.resolve();
+$("#update").onclick = async () => {
+  await pending;
+  location.reload();
+};
+
 function save(change, scope = $("main")) {
   const current = vault;
   pending = pending.then(async () => {
@@ -126,12 +131,25 @@ function updateCount(node, day, list) {
   const count = list.filter(item => item.outcomes[day]).length;
   node.textContent = count + "/" + list.length;
   node.setAttribute("aria-label", count + " of " + list.length + " recorded");
-  if (day === today) {
-    const fraction = count / list.length || 0;
-    $("#arc").setAttribute("stroke-dasharray", fraction + " 1");
-    $("#arc").style.visibility = fraction ? "visible" : "hidden";
-  }
+  if (day !== today) return;
+
+  const avoided = list.filter(item => item.outcomes[day] === "avoided").length;
+  const didIt = count - avoided;
+  const unmarked = list.length - count;
+  const percent = n => list.length ? 100 * n / list.length : 0;
+  const detail = n => n + " · " + Math.round(percent(n)) + "%";
+  $("#avoided-arc").setAttribute("stroke-dasharray", percent(avoided) + " 100");
+  $("#did-arc").setAttribute("stroke-dasharray", percent(didIt) + " 100");
+  $("#did-arc").setAttribute("stroke-dashoffset", -percent(avoided));
+  $("#avoided-count").textContent = detail(avoided);
+  $("#did-count").textContent = detail(didIt);
+  $("#unmarked-count").textContent = detail(unmarked);
+  $(".progress").disabled = !list.length;
+  $(".progress").setAttribute("aria-label",
+    "Today’s breakdown, " + avoided + " avoided, " + didIt + " did it, " + unmarked + " unmarked");
 }
+
+$(".progress").onclick = () => $("#breakdown").showModal();
 
 function setOutcome(row, outcome) {
   row.dataset.outcome = outcome || "";

@@ -27,7 +27,7 @@ The service schedules a generic check-in at 10 PM in your device’s time zone, 
 
 Choose **Add item** under Today. Enter an action like “hit snooze” and optionally record how it makes you feel and why you want to stop.
 
-Tap the red thumb if you did it or the green thumb if you avoided it. Both count toward the ring. Tap again to clear. Each local midnight starts a fresh day. Scroll down to correct earlier dates, including days you missed.
+Tap the red thumb if you did it or the green thumb if you avoided it. The ring breaks down avoided, did it and unmarked items in green, red and gray. Tap the ring for counts and percentages. Tap a selected thumb again to clear it. Each local midnight starts a fresh day. Scroll down to correct earlier dates, including days you missed.
 
 Tap an item on any date to edit the reflections shared across its history. Choose **Remove item** from Today to stop tracking it from today onward. Earlier dates stay in History.
 
@@ -43,6 +43,10 @@ With the server running and Playwright and Chromium installed, run `node --test 
 
 The static preview supports the checklist without a backend. For scheduler and subscription API tests, use Node 24.2 or newer and run `cd donot/reminders && npm ci --ignore-scripts && npm test`. Tests use in-memory SQLite and simulated delivery.
 
+## Updates
+
+The app checks on launch, on return to the foreground, when reconnecting and every 15 minutes while open. After the new files have been cached, an idle lock screen reloads automatically. If you are using the app, finish your edit and tap **Update**. The next launch also uses the cached update. The help dialog shows the running version.
+
 ## Release
 
-Bump the cache version in [sw.js](site/public/sw.js) for every release and keep the offline file list in sync. The new worker takes over after all existing app windows close. The shared [deployment instructions](../www/deploy/README.md) serve [site/public](site/public) at `donot.aak.sh` without a build step.
+Bump the version in [sw.js](site/public/sw.js), the HTML metadata, asset URLs (including module imports and manifest icons), and the reminders package together. Keep the worker URL stable and the offline file list in sync. The shared [deployment instructions](../www/deploy/README.md) serve [site/public](site/public) at `donot.aak.sh` without a build step.

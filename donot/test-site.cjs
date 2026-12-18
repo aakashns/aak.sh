@@ -107,7 +107,7 @@ test("installed assets, Home Screen instructions, and offline editing", async t 
   await unlock(page);
   assert.equal(await page.textContent("#rows .action"), "Do not scroll in bed");
   assert.ok(await page.evaluate(async () => {
-    const manifest = await (await fetch("/app.webmanifest")).json();
+    const manifest = await (await fetch(document.querySelector("link[rel=manifest]").href)).json();
     return manifest.display === "standalone" && manifest.start_url === "/" &&
       (await Promise.all(manifest.icons.map(icon => caches.match(icon.src)))).every(Boolean);
   }));
@@ -210,4 +210,81 @@ test("offer push once after installation, subscribe on tap and allow opt-out", a
   await page.click("#lock");
   await unlock(page);
   assert.ok(await page.isHidden("#reminders"));
+});
+
+test("installed updates preserve the current draft, work offline, and refresh when idle", async t => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const { createServer } = require("node:http");
+  const { once } = require("node:events");
+  const publicDir = path.join(__dirname, "site/public");
+  const current = require("./reminders/package.json").version;
+  let release = current;
+  const server = createServer((request, response) => {
+    const file = request.url.split("?")[0].slice(1) || "index.html";
+    if (!/^[\w-]+\.[a-z]+$/.test(file) || !fs.existsSync(path.join(publicDir, file))) {
+      return response.writeHead(404).end();
+    }
+    const types = { js: "text/javascript", html: "text/html", css: "text/css",
+      svg: "image/svg+xml", webmanifest: "application/manifest+json", png: "image/png" };
+    response.writeHead(200, { "Content-Type": types[file.split(".").pop()], "Cache-Control": "no-cache" });
+    const contents = fs.readFileSync(path.join(publicDir, file));
+    response.end(file.endsWith(".png") ? contents : contents.toString().replaceAll(current, release));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const page = await open(t);
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.goto("http://127.0.0.1:" + server.address().port);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await unlock(page, true);
+  await page.click("#later");
+  await page.click("#add");
+  await page.fill("#action", "lose a draft");
+
+  release = "99.0.1";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForFunction(() => !document.querySelector("#update").hidden);
+  assert.equal(await page.inputValue("#action"), "lose a draft");
+  await page.click("#save");
+  await page.locator(".row").waitFor();
+  await page.context().setOffline(true);
+  await page.click("#update");
+  await page.locator('meta[name=donot-version][content="99.0.1"]').waitFor({ state: "attached" });
+  await unlock(page);
+  assert.equal(await page.textContent("#rows .action"), "Do not lose a draft");
+  assert.ok(await page.isHidden("#update"));
+
+  await page.click("#lock");
+  release = "99.0.2";
+  await page.context().setOffline(false);
+  await page.locator('meta[name=donot-version][content="99.0.2"]').waitFor({ state: "attached" });
+  assert.ok(await page.isHidden("main"));
+});
+
+test("the Today ring reflects avoided, did it and unmarked shares", async t => {
+  const page = await open(t);
+  await page.goto(url);
+  await unlock(page, true);
+  for (const action of ["hit snooze", "order takeout", "scroll in bed", "stay up late"]) {
+    await page.click("#add");
+    await page.fill("#action", action);
+    await page.click("#save");
+    await page.locator("#editor").waitFor({ state: "hidden" });
+  }
+  const up = page.locator("#rows .vote:not(.down)");
+  await up.nth(0).click();
+  await up.nth(1).click();
+  await page.locator("#rows .vote.down").nth(2).click();
+  await page.locator('#did-arc[stroke-dasharray="25 100"]').waitFor({ state: "attached" });
+  assert.equal(await page.getAttribute("#avoided-arc", "stroke-dasharray"), "50 100");
+  assert.equal(await page.getAttribute("#did-arc", "stroke-dashoffset"), "-50");
+  assert.equal(await page.textContent(".progress strong"), "3/4");
+  await page.click(".progress");
+  assert.deepEqual(await page.locator("#breakdown b").allTextContents(), ["2 · 50%", "1 · 25%", "1 · 25%"]);
+  await page.click("#breakdown .close");
+  await up.nth(2).click();
+  await page.locator('#did-arc[stroke-dasharray="0 100"]').waitFor({ state: "attached" });
+  assert.equal(await page.getAttribute("#avoided-arc", "stroke-dasharray"), "75 100");
 });
