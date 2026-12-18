@@ -1,6 +1,6 @@
-import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.3.1";
-import { offerReminder } from "./reminders.js?v=0.3.1";
-import { actionFrom, active, dateFor, localDay, remove, toggle } from "./checklist.js?v=0.3.1";
+import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.3.2";
+import { offerReminder } from "./reminders.js?v=0.3.2";
+import { actionFrom, active, dateFor, localDay, remove, toggle } from "./checklist.js?v=0.3.2";
 
 const $ = selector => document.querySelector(selector);
 const pageSize = 14;

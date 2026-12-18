@@ -36,10 +36,22 @@ test("first launch explains Do Not before setup and skips the intro once protect
   await page.goto(url);
   await page.locator("#intro").waitFor();
   assert.match(await page.textContent("#intro-title"), /habits/);
+  const features = page.locator("#intro li");
+  assert.equal(await features.count(), 4);
+  assert.match(await features.nth(0).innerText(), /avoid/);
+  assert.match(await features.nth(1).innerText(), /daily/);
+  assert.match(await features.nth(2).innerText(), /encrypted on this device/);
+  assert.match(await features.nth(3).innerText(), /10\sPM reminder/);
   assert.ok(await page.isHidden("#gate"));
   assert.ok(await page.isHidden("main"));
   assert.equal(await page.evaluate(() => localStorage.getItem("donot.items.v1")), null);
 
+  for (const [width, height] of [[320, 568], [390, 700], [375, 812]]) {
+    await page.setViewportSize({ width, height });
+    const startButton = await page.locator("#start").boundingBox();
+    const banner = await page.locator("#install").boundingBox();
+    assert.ok(startButton.y + startButton.height < banner.y);
+  }
   await page.click("#start");
   assert.ok(await page.isHidden("#intro"));
   assert.equal(await page.textContent("#gate-title"), "Create a passcode");
