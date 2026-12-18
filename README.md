@@ -4,6 +4,7 @@ A monorepo for my open source projects, listed at [aak.sh](https://aak.sh) (from
 
 - [collager](collager) - Create framed photo collages in your browser and save or share them as PNGs
 - [Deaddict](deaddict) - Hide distracting parts of YouTube in Chrome
+- [Do Not](donot) - A daily checklist for things you want to avoid
 - [dui](dui) - Datastar UI components in the style of shadcn/ui, copied into your project by a CLI
 - [logspace](logspace) - Self-host your personal website with blog posts, photos, and videos
 - [mailmenu](mailmenu) - A macOS menu bar app to track unread email and upcoming calendar events
