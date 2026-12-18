@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Do Not — A private daily checklist for iPhone</title>
+  <meta name="description" content="Track the things you want to avoid each day. Do Not keeps your checklist and daily history encrypted on your iPhone.">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://donot.aak.sh/">
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://donot.aak.sh/">
+  <meta property="og:title" content="Do Not — A private daily checklist for iPhone">
+  <meta property="og:description" content="Track what you did and what you avoided. Your list and daily history stay encrypted on your iPhone.">
+  <meta property="og:image" content="https://donot.aak.sh/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Do Not, a private daily checklist for iPhone">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0 auto;
+      max-width: 1060px;
+      padding: 0 clamp(24px, 6vw, 64px);
+      background: #000;
+      color: #f7f7f7;
+      font: 18px/1.55 system-ui, sans-serif;
+      color-scheme: dark;
+    }
+    header, footer, main { display: flex; align-items: center; justify-content: space-between; }
+    header, footer { gap: 16px; padding: 28px 0; font-size: 15px; }
+    header strong { display: flex; align-items: center; gap: 12px; font-size: 21px; letter-spacing: -.04em; }
+    header img { border-radius: 10px; }
+    a { color: inherit; text-underline-offset: 4px; }
+    a:hover { color: #fff; }
+    main { gap: 64px; padding: 54px 0 90px; }
+    section { max-width: 490px; }
+    h1 { margin: 0; font-size: clamp(46px, 6vw, 76px); letter-spacing: -.04em; line-height: 1.04; }
+    p { color: #bebebe; max-width: 420px; margin: 26px 0; }
+    .action { display: inline-block; border-radius: 100px; background: #fff; color: #111; padding: 13px 24px; text-decoration: none; font-weight: 650; font-size: 16px; }
+    .action:hover { color: #000; background: #ddd; }
+    small { display: block; font-size: 14px; color: #aaa; margin-top: 12px; }
+    .phone { display: block; width: min(32vw, 302px); height: auto; border: 6px solid #222; border-radius: 48px; outline: 1px solid #454545; }
+    footer { border-top: 1px solid #242424; color: #aaa; }
+    @media (max-width: 740px) {
+      main { flex-direction: column; padding: 32px 0 60px; gap: 46px; }
+      .phone { width: min(86%, 300px); }
+      body { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong><img src="/icon.png" width="40" height="40" alt="">Do Not</strong>
+    <a href="https://github.com/aakashns/aak.sh/tree/main/donot">GitHub ↗</a>
+  </header>
+  <main>
+    <section>
+      <h1>What did you skip today?</h1>
+      <p>List the habits you want to stop and write down why. Each day, tap thumbs up if you avoided a habit or thumbs down if you did it.</p>
+      <p>Your list, reflections and daily history stay encrypted on your iPhone. Unlock it with Face ID, Touch ID or your device passcode.</p>
+      <a class="action" href="https://github.com/aakashns/aak.sh/tree/main/donot#run-on-iphone">Build with Xcode ↗</a>
+      <small>Open source · Requires iOS 17 or later</small>
+    </section>
+    <img class="phone" src="/today.png" width="804" height="1748" alt="The Do Not feed shows today’s habits followed by yesterday’s responses">
+  </main>
+  <footer>
+    <a href="https://aak.sh/">More by Aakash N S</a>
+    <a href="https://github.com/aakashns/aak.sh/tree/main/donot#privacy">Privacy</a>
+  </footer>
+</body>
+</html>
