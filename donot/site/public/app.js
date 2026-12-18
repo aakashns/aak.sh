@@ -1,6 +1,6 @@
-import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.3.0";
-import { offerReminder } from "./reminders.js?v=0.3.0";
-import { actionFrom, active, dateFor, localDay, remove, toggle } from "./checklist.js?v=0.3.0";
+import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.3.1";
+import { offerReminder } from "./reminders.js?v=0.3.1";
+import { actionFrom, active, dateFor, localDay, remove, toggle } from "./checklist.js?v=0.3.1";
 
 const $ = selector => document.querySelector(selector);
 const pageSize = 14;
@@ -16,7 +16,16 @@ let items = [];
 let vault;
 let generation = 0;
 let setup;
+const intro = $("#intro");
 const gate = $("#gate");
+let started = false;
+
+$("#start").onclick = () => {
+  started = true;
+  intro.hidden = true;
+  gate.hidden = false;
+  $("#code").focus();
+};
 
 function lock() {
   generation++;
@@ -32,17 +41,22 @@ function lock() {
   $("#days").replaceChildren();
   updateCount($(".progress strong"), today, []);
   gate.reset();
+  intro.hidden = true;
   gate.hidden = false;
   $("#gate .error").textContent = "";
   try {
     const state = inspect();
     setup = state.setup;
+    if (setup && !state.migrating && !started) {
+      intro.hidden = false;
+      gate.hidden = true;
+    }
     $("#gate-title").textContent = setup ? "Create a passcode" : "Unlock Do Not";
     $("#gate-note").textContent = setup
       ? (state.migrating ? "Use at least 6 digits to encrypt your existing list and history on this device."
-        : "Use at least 6 digits to encrypt your list on this device.")
+        : "Use at least 6 digits.")
       : "Enter your passcode to open your list.";
-    $("#repeat").hidden = $("#warning").hidden = !setup;
+    $("#repeat").hidden = !setup;
     $("#enter").textContent = setup ? "Set passcode" : "Unlock";
     $("#enter").disabled = false;
   } catch {

@@ -13,7 +13,7 @@ Open the installed app before creating your list. Your browser and the installed
 
 ## Passcode
 
-Choose at least six digits on first launch. Use a longer, unpredictable code for better protection against offline guesses. This encrypts existing items, reflections and history in place. The app locks when backgrounded or when you tap the lock. Unsaved drafts are discarded on lock.
+Tap **Get started** and choose a passcode of at least six digits. If you already have a list, you’ll go straight to setup or unlock. Use a longer, unpredictable code for better protection against offline guesses. This encrypts existing items, reflections and history in place. The app locks when backgrounded or when you tap the lock. Unsaved drafts are discarded on lock.
 
 The app uses PBKDF2-SHA-256 with 600,000 iterations and a random salt to derive a non-exportable AES-256-GCM key. Each save uses a fresh random IV. The passcode and key are never saved by the app. **There is no recovery or sync. Forgetting the code or clearing site storage can permanently lose the list.**
 

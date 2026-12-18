@@ -62,9 +62,9 @@ if ("serviceWorker" in navigator) {
   let registration;
 
   // The active worker has a complete offline copy. Reload only on an idle
-  // lock screen, so an update can't erase an edit or a half-entered code.
+  // welcome or lock screen, so an update can't erase an edit or a half-entered code.
   function applyIfIdle() {
-    if (!update.hidden && !document.hidden && !document.getElementById("gate").hidden &&
+    if (!update.hidden && !document.hidden && document.querySelector("main").hidden &&
         !document.querySelector("dialog[open]") && !document.getElementById("code").value &&
         !document.getElementById("repeat").value) location.reload();
   }
