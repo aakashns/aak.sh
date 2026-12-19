@@ -1,6 +1,6 @@
 # Do Not
 
-[Do Not](https://donot.aak.sh/) is a daily checklist for things you want to avoid. It works offline after the first successful load.
+[Do Not](https://donot.aak.sh/) is a daily checklist for things you want to avoid. Opening or reloading it requires a connection. An open checklist can still save changes on this device while disconnected.
 
 ## Install
 
@@ -41,14 +41,16 @@ From the repository root, run the static server and open <http://127.0.0.1:4184/
 python3 -m http.server 4184 --bind 127.0.0.1 --directory donot/site/public
 ```
 
-With the server running and Playwright and Chromium installed, run `node --test donot/test-site.cjs`. For local edits, bypass the service worker in browser developer tools to see uncached files.
+With the server running and Playwright and Chromium installed, run `node --test donot/test-site.cjs`.
 
 The static preview supports the checklist without a backend. For scheduler and subscription API tests, use Node 24.2 or newer and run `cd donot/reminders && npm ci --ignore-scripts && npm test`. Tests use in-memory SQLite and simulated delivery.
 
 ## Updates
 
-The app checks on launch, on return to the foreground, when reconnecting and every 15 minutes while open. After the new files have been cached, an idle lock screen reloads automatically. If you are using the app, finish your edit and tap **Update**. The next launch also uses the cached update. The help dialog shows the running version.
+Do Not checks for a new release on launch, when you lock it, return to the foreground or reconnect, and every 15 minutes while visible. It waits for pending saves and reloads on an idle lock or welcome screen. Finish any edits and tap **Update** to apply it sooner. The help dialog shows the running version.
+
+The service worker handles reminders and removes old offline copies. The site sends `Cache-Control: no-store` and bypasses Cloudflare caching. Your encrypted list and reminder preference stay in local storage.
 
 ## Release
 
-Bump the version in [sw.js](site/public/sw.js), the HTML metadata, asset URLs (including module imports and manifest icons), and the reminders package together. Keep the worker URL stable and the offline file list in sync. The shared [deployment instructions](../www/deploy/README.md) serve [site/public](site/public) at `donot.aak.sh` without a build step.
+Bump the version in [version.txt](site/public/version.txt), [sw.js](site/public/sw.js), the HTML metadata, asset URLs (including module imports and manifest icons), and the reminders package together. Keep the worker URL stable so older installations can upgrade. The shared [deployment instructions](../www/deploy/README.md) serve [site/public](site/public) at `donot.aak.sh` without a build step.

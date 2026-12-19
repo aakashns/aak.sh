@@ -52,6 +52,11 @@ Run `bash www/deploy/check.sh` from the repo root on the host. To roll back,
 merge a revert PR and repeat the affected steps. If Cloudflare still
 serves an old asset, purge that URL from the zone cache.
 
+For `donot.aak.sh`, keep a Cloudflare Cache Rule matching only that hostname
+with cache eligibility set to **Bypass cache** and browser TTL set to **Respect
+origin**. Purge that hostname when switching from a cached deployment.
+The checks above verify the public and origin `no-store` headers.
+
 ## First installation
 
 1. Set up a rembox user with lingering enabled. Install cloudflared in

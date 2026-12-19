@@ -1,6 +1,6 @@
-import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.4.1";
-import { offerReminder } from "./reminders.js?v=0.4.1";
-import { actionFrom, active, dateFor, localDay, remove, streaks, toggle } from "./checklist.js?v=0.4.1";
+import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.5.0";
+import { offerReminder } from "./reminders.js?v=0.5.0";
+import { actionFrom, active, dateFor, localDay, remove, streaks, toggle } from "./checklist.js?v=0.5.0";
 
 const $ = selector => document.querySelector(selector);
 const pageSize = 14;
@@ -11,9 +11,7 @@ const todayFormat = format({ month: "long" });
 const pastFormat = format({ month: "short", year: "numeric" });
 let today = localDay();
 let daysShown = pageSize;
-let items = [];
-
-let vault;
+let session;
 let generation = 0;
 let setup;
 const intro = $("#intro");
@@ -40,8 +38,7 @@ $("#start").onclick = () => {
 
 function lock() {
   generation++;
-  vault = null;
-  items = [];
+  session = null;
   editing = null;
   daysShown = pageSize;
   $("main").hidden = $("#lock").hidden = $("#reminder").hidden = true;
@@ -94,14 +91,18 @@ gate.onsubmit = async event => {
   $("#enter").disabled = true;
   error.textContent = "";
   try {
-    const opened = await openVault(code, setup);
+    await pending;
+    if (generation !== attempt) return;
+    const opening = openVault(code, setup);
+    // A first unlock can write the encrypted list even if the app is backgrounded.
+    if (setup) pending = opening.then(() => {}, () => {});
+    const opened = await opening;
     if (generation !== attempt) {
       // Setup may have completed while the page was in the background.
-      if (setup && !vault) lock();
+      if (setup && !session) lock();
       return;
     }
-    vault = opened.vault;
-    items = opened.items;
+    session = opened;
   } catch {
     if (generation !== attempt) return;
     error.textContent = setup ? "Couldn’t encrypt your list. Check site storage and try again."
@@ -119,34 +120,34 @@ gate.onsubmit = async event => {
   offerReminder();
 };
 
-$("#lock").onclick = lock;
+$("#lock").onclick = () => {
+  lock();
+  checkForUpdate();
+};
 
 // Serialize edits so rapid taps can't overwrite each other during encryption.
 let pending = Promise.resolve();
-$("#update").onclick = async () => {
-  await pending;
-  location.reload();
-};
-
 function save(change, scope = $("main")) {
-  const current = vault;
+  // Keep the queue attached to its original list even if the UI locks mid-save.
+  const current = session;
   pending = pending.then(async () => {
-    if (!current || current !== vault) return false;
+    if (!current) return false;
     const error = scope.querySelector(".error");
-    const next = structuredClone(items);
+    const next = structuredClone(current.items);
     const message = change(next);
     if (message) {
       error.textContent = message;
       return false;
     }
     try {
-      await writeVault(current, next);
+      await writeVault(current.vault, next);
     } catch {
-      error.textContent = "Couldn’t save. Check storage permissions and try again.";
+      const target = current === session ? error : $("#gate .error");
+      target.textContent = "Couldn’t save. Check storage permissions and try again.";
       return false;
     }
-    if (current !== vault) return false;
-    items = next;
+    current.items = next;
+    if (current !== session) return false;
     error.textContent = "";
     return true;
   });
@@ -202,11 +203,11 @@ async function record(id, day, outcome, row, count, labels) {
   if (!item || !active(item, day) || !row.isConnected) return render();
   setOutcome(row, item.outcomes[day]);
   updateStreaks(item, labels);
-  updateCount(count, day, items.filter(entry => active(entry, day)));
+  updateCount(count, day, session.items.filter(entry => active(entry, day)));
 }
 
 function renderRows(container, day, count, streakLabels) {
-  const list = items.filter(item => active(item, day));
+  const list = session.items.filter(item => active(item, day));
   container.replaceChildren();
   updateCount(count, day, list);
   if (day !== today && !list.length) {
@@ -234,6 +235,7 @@ function renderRows(container, day, count, streakLabels) {
 }
 
 function render() {
+  const { items } = session;
   today = localDay();
   $("time").textContent = todayFormat.format(dateFor(today));
   $("time").dateTime = dateFor(today).toISOString().slice(0, 10);
@@ -270,7 +272,7 @@ const action = $("#action");
 let editing;
 
 function edit(id, day) {
-  const item = items.find(entry => entry.id === id);
+  const item = session.items.find(entry => entry.id === id);
   editing = id;
   $("#editor-title").textContent = item ? "Reflection" : "New item";
   $("#new-item").hidden = !!item;
@@ -292,12 +294,13 @@ action.oninput = () => { $("#save").disabled = !actionFrom(action.value); };
 $("#editor form").onsubmit = async event => {
   event.preventDefault();
   const text = actionFrom(action.value);
-  if (!editing && !text) return;
+  const id = editing;
+  if (!id && !text) return;
   const reflection = { feeling: $("#feeling").value, reason: $("#reason").value };
   $("#save").disabled = true;
   if (await save(next => {
-    if (editing) {
-      const item = next.find(item => item.id === editing);
+    if (id) {
+      const item = next.find(item => item.id === id);
       if (!item) return "This item was removed in another tab.";
       Object.assign(item, reflection);
     } else {
@@ -315,8 +318,9 @@ $("#remove").onclick = () => {
   removal.showModal();
 };
 $("#delete").onclick = async () => {
+  const id = editing;
   if (await save(next => {
-    const item = next.find(entry => entry.id === editing);
+    const item = next.find(entry => entry.id === id);
     if (item) remove(next, item, localDay());
   }, removal)) {
     removal.close();
@@ -329,10 +333,44 @@ for (const button of document.querySelectorAll(".close")) {
   button.onclick = () => button.closest("dialog").close();
 }
 
+const version = $('meta[name="donot-version"]').content;
+$("#version").textContent = "Do Not " + version;
+const update = $("#update");
+let checkNumber = 0;
+
+async function checkForUpdate(manual = false) {
+  if (document.hidden) return;
+  const check = ++checkNumber;
+  try {
+    const response = await fetch("/version.txt", { cache: "no-store" });
+    if (!response.ok) return;
+    const latest = (await response.text()).trim();
+    if (check !== checkNumber || !/^\d+\.\d+\.\d+$/.test(latest)) return;
+    update.hidden = latest === version;
+    if (update.hidden) return;
+
+    let saving;
+    do {
+      saving = pending;
+      await saving;
+    } while (saving !== pending);
+    if (check !== checkNumber || document.hidden || !navigator.onLine ||
+        $("dialog[open]") || $("#enter").disabled) return;
+    if (!manual && (session || $("#code").value || $("#repeat").value || $("#gate .error").textContent)) return;
+    location.reload();
+  } catch {
+    // Keep the current page usable if the network is down.
+  }
+}
+
+update.onclick = () => checkForUpdate(true);
+window.addEventListener("online", () => checkForUpdate());
+setInterval(checkForUpdate, 15 * 60 * 1000);
+
 let rollover;
 function checkDate() {
   clearTimeout(rollover);
-  if (vault && today !== localDay()) render();
+  if (session && today !== localDay()) render();
   const midnight = new Date();
   midnight.setHours(24, 0, 0, 0);
   rollover = setTimeout(checkDate, Math.max(1, midnight - Date.now()));
@@ -345,12 +383,14 @@ window.addEventListener("pagehide", lock);
 window.addEventListener("pageshow", event => {
   if (event.persisted) lock();
   checkDate();
+  checkForUpdate();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) lock();
   else {
     focusPasscode();
     checkDate();
+    checkForUpdate();
   }
 });
 window.addEventListener("focus", checkDate);

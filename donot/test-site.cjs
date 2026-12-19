@@ -213,7 +213,7 @@ test("streaks carry into Today, follow corrections across History pages and brea
   await streak(past.first(), 17);
 });
 
-test("installed assets, Home Screen instructions, and offline editing", async t => {
+test("Home Screen installation and local edits during a connection loss", async t => {
   const page = await open(t, { userAgent: "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile Safari/604.1" });
   await page.goto(url);
   assert.ok(await page.isVisible("#install"));
@@ -227,19 +227,19 @@ test("installed assets, Home Screen instructions, and offline editing", async t 
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   assert.ok(await page.isHidden("#install"));
   await page.context().setOffline(true);
-  await page.reload();
-  await unlock(page);
   await page.click("#add");
   await page.fill("#action", "scroll in bed");
   await page.click("#save");
   await page.waitForSelector("#editor", { state: "hidden" });
+  assert.equal(await page.evaluate(() => fetch("/", { cache: "no-store" }).then(() => true, () => false)), false);
+  await page.context().setOffline(false);
   await page.reload();
   await unlock(page);
   assert.equal(await page.textContent("#rows .action"), "Do not scroll in bed");
   assert.ok(await page.evaluate(async () => {
     const manifest = await (await fetch(document.querySelector("link[rel=manifest]").href)).json();
     return manifest.display === "standalone" && manifest.start_url === "/" &&
-      (await Promise.all(manifest.icons.map(icon => caches.match(icon.src)))).every(Boolean);
+      (await Promise.all(manifest.icons.map(async icon => (await fetch(icon.src)).ok))).every(Boolean);
   }));
 });
 
@@ -344,7 +344,7 @@ test("offer push once after installation, subscribe on tap and allow opt-out", a
   assert.ok(await page.isHidden("#reminders"));
 });
 
-test("installed updates preserve the current draft, work offline, and refresh when idle", async t => {
+test("updates retire offline caches and wait for drafts, queued check-ins and passcode entry", async t => {
   const fs = require("node:fs");
   const path = require("node:path");
   const { createServer } = require("node:http");
@@ -358,8 +358,8 @@ test("installed updates preserve the current draft, work offline, and refresh wh
       return response.writeHead(404).end();
     }
     const types = { js: "text/javascript", html: "text/html", css: "text/css",
-      svg: "image/svg+xml", webmanifest: "application/manifest+json", png: "image/png" };
-    response.writeHead(200, { "Content-Type": types[file.split(".").pop()], "Cache-Control": "no-cache" });
+      txt: "text/plain", svg: "image/svg+xml", webmanifest: "application/manifest+json", png: "image/png" };
+    response.writeHead(200, { "Content-Type": types[file.split(".").pop()], "Cache-Control": "no-store" });
     const contents = fs.readFileSync(path.join(publicDir, file));
     response.end(file.endsWith(".png") ? contents : contents.toString().replaceAll(current, release));
   });
@@ -368,8 +368,17 @@ test("installed updates preserve the current draft, work offline, and refresh wh
   t.after(() => server.close());
   const page = await open(t);
   await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
-  await page.goto("http://127.0.0.1:" + server.address().port);
+  const origin = "http://127.0.0.1:" + server.address().port;
+  await page.goto(origin + "/robots.txt");
+  await page.evaluate(async () => {
+    const old = await caches.open("donot-0.4.1");
+    await old.put("/", new Response("stale"));
+  });
+  await page.goto(origin);
   await page.waitForFunction(() => navigator.serviceWorker.controller);
+  assert.deepEqual(await page.evaluate(() => caches.keys()), []);
+  assert.equal(await page.textContent("#version"), "Do Not " + current);
+  assert.equal(await page.evaluate(async () => (await (await fetch("/version.txt")).text()).trim()), current);
   await start(page);
   await page.click("#later");
   await page.click("#add");
@@ -381,18 +390,41 @@ test("installed updates preserve the current draft, work offline, and refresh wh
   assert.equal(await page.inputValue("#action"), "lose a draft");
   await page.click("#save");
   await page.locator(".row").waitFor();
-  await page.context().setOffline(true);
-  await page.click("#update");
+  // Hold the first write while a second check-in and the lock are queued.
+  const check = page.waitForResponse(origin + "/version.txt");
+  await page.evaluate(() => {
+    const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    crypto.subtle.encrypt = async (...args) => {
+      crypto.subtle.encrypt = encrypt;
+      await new Promise(resolve => { window.finishWrite = resolve; });
+      return encrypt(...args);
+    };
+    document.querySelector("#rows .vote.down").click();
+    document.querySelector("#rows .vote:not(.down)").click();
+    document.querySelector("#lock").click();
+  });
+  await check;
+  assert.ok(await page.isVisible("#gate"));
+  assert.ok(await page.isHidden("main"));
+  await page.evaluate(() => window.finishWrite());
   await page.locator('meta[name=donot-version][content="99.0.1"]').waitFor({ state: "attached" });
   await unlock(page);
-  assert.equal(await page.textContent("#rows .action"), "Do not lose a draft");
+  assert.equal(await page.getAttribute("#rows .row", "data-outcome"), "avoided");
+  assert.equal(await page.textContent("#rows .action span"), "Do not lose a draft");
   assert.ok(await page.isHidden("#update"));
 
   await page.click("#lock");
+  await page.fill("#code", "1");
   release = "99.0.2";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.locator("#update").waitFor();
+  assert.equal(await page.inputValue("#code"), "1");
+  await page.fill("#code", "");
+  await page.context().setOffline(true);
   await page.context().setOffline(false);
   await page.locator('meta[name=donot-version][content="99.0.2"]').waitFor({ state: "attached" });
   assert.ok(await page.isHidden("main"));
+  assert.deepEqual(await page.evaluate(() => caches.keys()), []);
 });
 
 test("the Today ring reflects avoided, did it and unmarked shares", async t => {
