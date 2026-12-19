@@ -2,6 +2,7 @@ globalThis.deaddictTimer = () => {
   document.getElementById("deaddict-timer")?.remove();
   const host = document.createElement("div");
   host.id = "deaddict-timer";
+  host.style.display = "contents";
   const display = document.createElement("div");
   display.role = "timer";
   display.setAttribute("aria-label", "Time today");
@@ -9,21 +10,40 @@ globalThis.deaddictTimer = () => {
     all: initial; position: fixed; z-index: 2147483647;
     pointer-events: none; user-select: none; color: #f00; opacity: .72;
     font: bold 34px/1.1 Arial, sans-serif; font-variant-numeric: tabular-nums;
-    -webkit-text-stroke: 3px white; paint-order: stroke fill;
+    width: max-content; -webkit-text-stroke: 1px white; paint-order: stroke fill;
     text-shadow: 0 1px 3px #0006;`;
   host.attachShadow({ mode: "closed" }).append(display);
-  document.documentElement.append(host);
+
+  // A fullscreen player covers everything outside its subtree.
+  function attach() {
+    (document.fullscreenElement ?? document.documentElement).append(host);
+  }
+  attach();
 
   let total = 0;
   let day;
   let started;
   let interval;
+  let widthInEm;
 
   function draw() {
-    const seconds = Math.floor((total + (started ? Date.now() - started : 0)) / 1000);
+    const elapsed = total + (started ? Math.max(0, Date.now() - started) : 0);
+    const seconds = Math.floor(elapsed / 1000);
     const hours = Math.floor(seconds / 3600);
     const pad = n => String(n).padStart(2, "0");
-    display.textContent = (hours ? hours + ":" : "") + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60);
+    const previousLength = display.textContent.length;
+    display.textContent = hours + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60);
+
+    // Tabular digits keep the width constant until the hour gains a digit.
+    if (!widthInEm || display.textContent.length !== previousLength) {
+      display.style.fontSize = "100px";
+      widthInEm = display.getBoundingClientRect().width / 100;
+      if (!widthInEm) return;
+    }
+    // Interpolate from 34px to a font size that makes the entire timer 50vw wide.
+    const progress = Math.min(elapsed / (3 * 60 * 60 * 1000), 1);
+    const limit = `${50 / widthInEm}vw`;
+    display.style.fontSize = `min(${limit}, 34px + (${limit} - 34px) * ${progress})`;
   }
 
   function sync(active) {
@@ -65,6 +85,7 @@ globalThis.deaddictTimer = () => {
   }
 
   const events = new AbortController();
+  document.addEventListener("fullscreenchange", attach, { signal: events.signal });
   for (const event of ["focus", "blur", "pageshow", "visibilitychange"]) {
     window.addEventListener(event, update, { signal: events.signal });
   }

@@ -1,3 +1,5 @@
+importScripts("sites.js");
+
 // Manifest content scripts only run on future navigations.
 chrome.runtime.onInstalled.addListener(async () => {
   const [script] = chrome.runtime.getManifest().content_scripts;
@@ -14,7 +16,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 let pending = Promise.resolve();
 chrome.runtime.onMessage.addListener(({ day, elapsed }, sender, respond) => {
   const host = new URL(sender.url).hostname;
-  if (host !== "news.ycombinator.com" && host !== "lobste.rs") return;
+  if (!Object.hasOwn(globalThis.deaddictSites, host)) return;
   const key = host + ".today";
   pending = pending.then(async () => {
     const saved = (await chrome.storage.local.get(key))[key];

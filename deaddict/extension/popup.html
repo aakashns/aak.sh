@@ -5,9 +5,24 @@
 <link rel="stylesheet" href="popup.css">
 <header><img src="icon.png" width="30" alt="">Deaddict</header>
 <nav aria-label="Sites">
-  <button data-host="www.youtube.com"><svg width="21" height="16" viewBox="0 0 21 16" aria-hidden="true"><rect y="1" width="21" height="14" rx="4" fill="white"/><path d="M8.5 5v6l5-3z" fill="black"/></svg>YouTube</button>
-  <button data-host="news.ycombinator.com">Hacker News</button>
-  <button data-host="lobste.rs">Lobsters</button>
+  <button data-host="www.youtube.com">
+    <svg width="21" height="16" viewBox="0 0 21 16" aria-hidden="true">
+      <rect y="1" width="21" height="14" rx="4"/>
+      <path d="M8.5 5v6l5-3z"/>
+    </svg>YouTube
+  </button>
+  <button data-host="news.ycombinator.com">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <rect width="16" height="16" rx="1"/>
+      <path d="M4 3.5h1.8L8 8l2.2-4.5H12L8.8 9v3.5H7.2V9z"/>
+    </svg>Hacker News
+  </button>
+  <button data-host="lobste.rs">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <rect width="16" height="16" rx="1"/>
+      <path d="M3.5 2.5H9v.75c-1.5 0-1.7.25-1.7 1.5v6.5c0 1 .2 1.25 1.5 1.25 2.5 0 3.2-.5 3.7-2.75h.75v3.5H3.5v-.75c1.4 0 1.6-.2 1.6-1.5V4.75c0-1.25-.2-1.5-1.6-1.5z"/>
+    </svg>Lobsters
+  </button>
 </nav>
 <main>
   <label><span id="block-label"></span><input type="checkbox" role="switch" id="blocked"></label>
