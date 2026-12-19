@@ -1,4 +1,4 @@
-const version = "0.3.2";
+const version = "0.4.0";
 const cacheName = "donot-" + version;
 const asset = path => path + "?v=" + version;
 const shell = [

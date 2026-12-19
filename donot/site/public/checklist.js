@@ -17,6 +17,21 @@ export function active(item, day) {
   return item.start <= day && (item.end == null || day < item.end);
 }
 
+export function* streaks(item, since, today) {
+  const first = Math.max(item.start, since);
+  let count = 0;
+  // A streak can start before the oldest visible History row.
+  for (let day = first - 1; day >= item.start && item.outcomes[day] === "avoided"; day--) {
+    count++;
+  }
+  for (let day = first; day <= today && active(item, day); day++) {
+    const outcome = item.outcomes[day];
+    if (outcome === "avoided") count++;
+    else if (day !== today || outcome) count = 0;
+    yield [day, count];
+  }
+}
+
 export function toggle(item, day, outcome) {
   if (!active(item, day)) return;
   if (item.outcomes[day] === outcome) delete item.outcomes[day];

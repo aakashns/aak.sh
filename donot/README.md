@@ -29,6 +29,8 @@ Choose **Add item** under Today. Enter an action like “hit snooze” and optio
 
 Tap the red thumb if you did it or the green thumb if you avoided it. The ring breaks down avoided, did it and unmarked items in green, red and gray. Tap the ring for counts and percentages. Tap a selected thumb again to clear it. Each local midnight starts a fresh day. Scroll down to correct earlier dates, including days you missed.
 
+Each item shows its streak of consecutive days avoided. Today keeps yesterday’s streak until you check in. Green adds a day, red ends the streak, and clearing today’s choice restores yesterday’s count. An unmarked day breaks the streak at midnight. History shows the streak as of each date, and corrections update later counts.
+
 Tap an item on any date to edit the reflections shared across its history. Choose **Remove item** from Today to stop tracking it from today onward. Earlier dates stay in History.
 
 ## Development
