@@ -116,8 +116,8 @@ test("News controls are independent and restore open and newly blocked tabs", as
   await toggle("Block Hacker News").uncheck();
   await first.waitForURL(hn);
   await first.locator("#deaddict-timer").waitFor({ state: "attached" });
-  assert.equal(await corner.inputValue(), "top-right");
-  await corner.selectOption("bottom-left");
+  assert.equal(await corner.inputValue(), "bottom-left");
+  await corner.selectOption("top-right");
   await toggle("Hide Points").uncheck();
   await first.locator(".score").waitFor();
   await first.locator(".comment").waitFor({ state: "hidden" });
@@ -134,7 +134,7 @@ test("News controls are independent and restore open and newly blocked tabs", as
   await toggle("Block Lobsters").uncheck();
   await second.waitForURL(lobsters);
   await second.locator("#deaddict-timer").waitFor({ state: "attached" });
-  assert.equal(await corner.inputValue(), "top-right");
+  assert.equal(await corner.inputValue(), "bottom-left");
   await second.waitForFunction(() => getComputedStyle(document.querySelector(".upvoter")).fontSize === "0px");
   const vote = second.locator(".upvoter");
   assert.ok(await vote.isVisible());
@@ -159,7 +159,7 @@ test("News controls are independent and restore open and newly blocked tabs", as
     assert.ok(await other.locator("#story").isVisible());
     assert.ok(await comments.isDisabled());
     assert.ok(await corner.isDisabled());
-    assert.equal(await corner.inputValue(), name === "Lobsters" ? "top-right" : "bottom-left");
+    assert.equal(await corner.inputValue(), name === "Lobsters" ? "bottom-left" : "top-right");
     assert.ok(await reset.isDisabled());
     const fresh = await context.newPage();
     await fresh.goto(url, { waitUntil: "commit" });
@@ -179,7 +179,7 @@ test("News controls are independent and restore open and newly blocked tabs", as
   assert.ok(await first.locator(".score").isVisible());
   await reset.click();
   await first.getByText("Hacker News is blocked").waitFor();
-  assert.equal(await corner.inputValue(), "top-right");
+  assert.equal(await corner.inputValue(), "bottom-left");
   assert.ok(await second.locator(".comment").isHidden());
   await select("Lobsters");
   await comments.uncheck();
@@ -200,12 +200,12 @@ async function readTimer(popup, url, expectedCorner) {
         const host = document.querySelector("#deaddict-timer");
         if (!host) return null;
         const display = chrome.dom.openOrClosedShadowRoot(host).firstChild;
-        const { fontSize, color, position, backgroundColor, opacity, pointerEvents, webkitTextStrokeWidth } = getComputedStyle(display);
+        const { fontSize, color, position, backgroundColor, opacity, pointerEvents, textShadow, webkitTextStrokeWidth } = getComputedStyle(display);
         const box = display.getBoundingClientRect();
         const y = box.top === 8 ? "top" : innerHeight - box.bottom === 8 ? "bottom" : null;
         const x = box.left === 8 ? "left" : innerWidth - box.right === 8 ? "right" : null;
         return { text: display.textContent, width: box.width, fontSize: parseFloat(fontSize), corner: y + "-" + x,
-          color, position, backgroundColor, opacity, pointerEvents, webkitTextStrokeWidth };
+          color, position, backgroundColor, opacity, pointerEvents, textShadow, webkitTextStrokeWidth };
       }
     });
     return result.result?.text && result.result.corner === expected && result.result;
@@ -233,9 +233,9 @@ test("The timer counts focused time, persists across pages and pauses when off",
   const host = page.locator("#deaddict-timer");
   await host.waitFor({ state: "attached" });
   await page.waitForFunction(() => document.hasFocus());
-  const initial = await read("top-right");
+  const initial = await read("bottom-left");
   await page.waitForTimeout(1200);
-  const { text, ...style } = await read("top-right");
+  const { text, ...style } = await read("bottom-left");
   // A single tick can grow the font by less than a rendered pixel.
   assert.ok(style.fontSize > initial.fontSize);
   assert.equal(style.color, "rgb(255, 0, 0)");
@@ -243,6 +243,7 @@ test("The timer counts focused time, persists across pages and pauses when off",
   assert.equal(style.backgroundColor, "rgba(0, 0, 0, 0)");
   assert.equal(style.pointerEvents, "none");
   assert.ok(Number(style.opacity) > 0 && Number(style.opacity) < 1);
+  assert.equal(style.textShadow, "none");
   assert.equal(style.webkitTextStrokeWidth, "1px");
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).paddingTop), "0px");
   assert.match(text, /^0:00:\d\d$/);
@@ -263,19 +264,19 @@ test("The timer counts focused time, persists across pages and pauses when off",
   assert.ok(before.total >= 1000);
   await popup.bringToFront();
   const corner = popup.getByRole("combobox", { name: "Timer Location" });
-  const paused = await read("top-right");
-  for (const choice of ["top-left", "bottom-right", "bottom-left"]) {
+  const paused = await read("bottom-left");
+  for (const choice of ["top-left", "bottom-right", "top-right"]) {
     await corner.selectOption(choice);
     assert.deepEqual(await read(choice), { ...paused, corner: choice });
   }
   await page.waitForTimeout(1100);
-  assert.equal((await read("bottom-left")).text, paused.text);
+  assert.equal((await read("top-right")).text, paused.text);
 
   await page.bringToFront();
   await page.goto(home + "newest");
   await host.waitFor({ state: "attached" });
   await page.waitForTimeout(1100);
-  assert.ok((await read("bottom-left")).text > paused.text);
+  assert.ok((await read("top-right")).text > paused.text);
   await timer.uncheck();
   await host.waitFor({ state: "detached" });
   assert.ok((await saved()).total > before.total);
@@ -291,6 +292,18 @@ test("The timer counts focused time, persists across pages and pauses when off",
     const [view] = chrome.extension.getViews({ type: "popup" });
     return view?.document.querySelector("footer span").textContent === "Hacker News is blocked";
   });
+  await popup.evaluate(() => chrome.extension.getViews({ type: "popup" })[0].document.querySelector("#blocked").click());
+  await page.waitForURL(home + "newest");
+  // Navigation restores Playwright’s focus emulation. Keep focus on the actual popup.
+  await session.send("Emulation.setFocusEmulationEnabled", { enabled: false });
+  assert.equal(await page.evaluate(() => document.hasFocus()), false);
+  const restored = await read("top-right");
+  await page.waitForTimeout(1200);
+  const popupOpen = await read("top-right");
+  assert.ok(popupOpen.text > restored.text);
+  await popup.evaluate(() => chrome.extension.getViews({ type: "popup" })[0].close());
+  await page.waitForTimeout(1200);
+  assert.ok((await read("top-right")).text > popupOpen.text);
 });
 
 test("YouTube timer grows to half the viewport in three hours and stays visible in fullscreen", async t => {
@@ -305,7 +318,7 @@ test("YouTube timer grows to half the viewport in three hours and stays visible 
   const host = page.locator("#deaddict-timer");
   const timer = popup.getByRole("switch", { name: "Show Timer" });
   const read = () => readTimer(popup, url, "bottom-left");
-  await popup.getByRole("combobox").selectOption("bottom-left");
+  assert.equal(await popup.getByRole("combobox").inputValue(), "bottom-left");
   await page.goto(url);
   const start = await read();
   assert.match(start.text, /^0:00:/);
@@ -340,4 +353,32 @@ test("YouTube timer grows to half the viewport in three hours and stays visible 
   const newDay = await at(3, 1);
   assert.match(newDay.text, /^0:00:/);
   assert.ok(Math.abs(newDay.width - start.width) < 1);
+});
+
+test("Only the foreground window counts when unblocking two tabs of one site", async t => {
+  const { context, worker, popup } = await launch(t);
+  const home = "https://lobste.rs/";
+  await context.route(home + "**", route => route.fulfill({ contentType: "text/html", body: "Story" }));
+  const first = await context.newPage();
+  await first.goto(home, { waitUntil: "commit" });
+  await first.getByText("Lobsters is blocked").waitFor();
+  const next = context.waitForEvent("page");
+  const secondId = await worker.evaluate(async url => (await chrome.windows.create({ url })).id, home + "newest");
+  const second = await next;
+  await second.getByText("Lobsters is blocked").waitFor();
+
+  await worker.evaluate(() => chrome.storage.local.set({ lobstersBlocked: false }));
+  await Promise.all([first.waitForURL(home), second.waitForURL(home + "newest")]);
+  const read = page => readTimer(popup, page.url(), "bottom-left");
+  const paused = await read(first);
+  const running = await read(second);
+  await second.waitForTimeout(1200);
+  assert.equal((await read(first)).text, paused.text);
+  const later = await read(second);
+  assert.ok(later.text > running.text);
+
+  await worker.evaluate(id => chrome.windows.remove(id), secondId);
+  await first.bringToFront();
+  await first.waitForTimeout(1200);
+  assert.ok((await read(first)).text > later.text);
 });

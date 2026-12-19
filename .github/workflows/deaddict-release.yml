@@ -22,6 +22,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  browser:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-save --no-package-lock playwright@1.66.0
+      - run: npx playwright install --with-deps --no-shell chromium
+      - run: node --test deaddict/test-extension.cjs
+
   check:
     runs-on: ubuntu-24.04
     outputs:

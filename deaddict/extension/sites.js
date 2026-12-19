@@ -48,7 +48,7 @@ globalThis.deaddictSites = (() => {
     const defaults = Object.fromEntries(features.map(([id]) => [id, true]));
     defaults[blockKey] = true;
     const cornerKey = timerKey + "Corner";
-    defaults[cornerKey] = "top-right";
+    defaults[cornerKey] = "bottom-left";
     return { name, groups, features, defaults, blockKey, timerKey, cornerKey };
   }
 

@@ -12,17 +12,71 @@ chrome.runtime.onInstalled.addListener(async () => {
   ));
 });
 
-// Serialize small increments so navigating or changing tabs can't overwrite another tab's time.
+// Each visible timer registers for the lifetime of its page. Only one can
+// own the clock, even when unblocking restores several tabs at once.
+const visible = new Map();
+let active;
 let pending = Promise.resolve();
-chrome.runtime.onMessage.addListener(({ day, elapsed }, sender, respond) => {
-  const host = new URL(sender.url).hostname;
-  if (!Object.hasOwn(globalThis.deaddictSites, host)) return;
-  const key = host + ".today";
+
+async function foreground() {
+  if (!visible.size) return;
+  const window = await chrome.windows.getLastFocused();
+  // The action popup takes focus from its browser window. Query Chrome so
+  // this also works if the worker started after the popup opened.
+  if (!window.focused) {
+    const popups = await chrome.runtime.getContexts({ contextTypes: ["POPUP"] });
+    if (!popups.length) return;
+  }
+  const [tab] = await chrome.tabs.query({ active: true, windowId: window.id });
+  return visible.get(tab?.id);
+}
+
+async function checkpoint(timer, now, running) {
+  const day = new Date(now).setHours(0, 0, 0, 0);
+  const { key, port, tabId } = timer;
+  const saved = (await chrome.storage.local.get(key))[key];
+  const elapsed = Math.max(0, now - Math.max(timer.started ?? now, day));
+  const total = (saved?.day === day ? saved.total : 0) + elapsed;
+  if (elapsed) await chrome.storage.local.set({ [key]: { day, total } });
+  timer.started = running ? now : null;
+  if (visible.get(tabId) === timer) {
+    port.postMessage({ day, total, started: timer.started });
+  }
+}
+
+// Serialize handoffs so the next tab reads the previous tab’s final total.
+function refresh(requester) {
+  const now = Date.now();
   pending = pending.then(async () => {
-    const saved = (await chrome.storage.local.get(key))[key];
-    const total = (saved?.day === day ? saved.total : 0) + elapsed;
-    if (elapsed) await chrome.storage.local.set({ [key]: { day, total } });
-    respond(total);
-  }).catch(() => respond(null));
-  return true;
+    const next = await foreground();
+    const changed = next !== active;
+    if (changed && active) await checkpoint(active, now, false);
+    active = next;
+    if (active && (changed || requester === active)) await checkpoint(active, now, true);
+    if (requester && requester !== active && visible.get(requester.tabId) === requester) {
+      await checkpoint(requester, now, false);
+    }
+  }).catch(error => console.error("Timer update failed", error));
+}
+
+chrome.runtime.onConnect.addListener(port => {
+  if (port.name === "popup") {
+    refresh();
+    port.onDisconnect.addListener(() => refresh());
+    return;
+  }
+  const host = new URL(port.sender.url).hostname;
+  if (port.name !== "timer" || !Object.hasOwn(globalThis.deaddictSites, host)) return;
+  const tabId = port.sender.tab.id;
+  const timer = { port, tabId, key: host + ".today", started: null };
+  visible.set(tabId, timer);
+  port.onMessage.addListener(() => refresh(timer));
+  port.onDisconnect.addListener(() => {
+    if (visible.get(tabId) === timer) visible.delete(tabId);
+    refresh();
+  });
+  refresh(timer);
 });
+
+chrome.tabs.onActivated.addListener(() => refresh());
+chrome.windows.onFocusChanged.addListener(() => refresh());
