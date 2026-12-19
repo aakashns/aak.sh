@@ -23,8 +23,15 @@ check_file aak.sh / www/site/public/index.html
 for project in collager deaddict donot mailmenu modeltrack rembox screentimer writui; do
   check_file "$project.aak.sh" / "$project/site/public/index.html"
 done
+check_file donot.aak.sh /version.txt donot/site/public/version.txt
 check_file donot.aak.sh /sw.js donot/site/public/sw.js
 check_file donot.aak.sh /app.webmanifest donot/site/public/app.webmanifest
+for path in / /version.txt /sw.js /app.js /style.css /app.webmanifest /icon-192.png /api/reminders; do
+  echo "Checking no-store on donot.aak.sh$path"
+  headers=$(request donot.aak.sh "$path" -D - -o /dev/null)
+  grep -iq '^cache-control:.*no-store' <<<"$headers"
+  if grep -iq '^cf-cache-status: hit' <<<"$headers"; then exit 1; fi
+done
 request donot.aak.sh /api/reminders | jq -e '.publicKey | length == 87' >/dev/null
 check_file logspace.aak.sh / logspace/site/dist/index.html
 for project in logspace rembox writui; do
