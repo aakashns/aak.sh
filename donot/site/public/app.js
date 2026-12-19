@@ -1,6 +1,6 @@
-import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.4.0";
-import { offerReminder } from "./reminders.js?v=0.4.0";
-import { actionFrom, active, dateFor, localDay, remove, streaks, toggle } from "./checklist.js?v=0.4.0";
+import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.4.1";
+import { offerReminder } from "./reminders.js?v=0.4.1";
+import { actionFrom, active, dateFor, localDay, remove, streaks, toggle } from "./checklist.js?v=0.4.1";
 
 const $ = selector => document.querySelector(selector);
 const pageSize = 14;
@@ -20,11 +20,22 @@ const intro = $("#intro");
 const gate = $("#gate");
 let started = false;
 
+// A phone keyboard can shrink the visual viewport without changing CSS media queries.
+function fitPasscode() {
+  gate.classList.toggle("compact", (window.visualViewport?.height ?? innerHeight) < 520);
+}
+(window.visualViewport ?? window).addEventListener("resize", fitPasscode);
+fitPasscode();
+
+function focusPasscode() {
+  if (!document.hidden && !gate.hidden && !$("#enter").disabled) $("#code").focus();
+}
+
 $("#start").onclick = () => {
   started = true;
   intro.hidden = true;
   gate.hidden = false;
-  $("#code").focus();
+  focusPasscode();
 };
 
 function lock() {
@@ -59,6 +70,7 @@ function lock() {
     $("#repeat").hidden = !setup;
     $("#enter").textContent = setup ? "Set passcode" : "Unlock";
     $("#enter").disabled = false;
+    focusPasscode();
   } catch {
     $("#gate-title").textContent = "List unavailable";
     $("#gate-note").textContent = "Check your browser’s storage permissions and reload.";
@@ -96,7 +108,7 @@ gate.onsubmit = async event => {
       : "Couldn’t unlock your list. Check your passcode and try again.";
     gate.reset();
     $("#enter").disabled = false;
-    $("#code").focus();
+    focusPasscode();
     return;
   }
   gate.reset();
@@ -336,7 +348,10 @@ window.addEventListener("pageshow", event => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) lock();
-  else checkDate();
+  else {
+    focusPasscode();
+    checkDate();
+  }
 });
 window.addEventListener("focus", checkDate);
 lock();
