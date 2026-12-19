@@ -30,19 +30,18 @@ function select(host) {
       controls.append(label);
     }
   }
-  if (site.cornerKey) {
-    const label = document.createElement("label");
-    label.textContent = "Timer Location";
-    const menu = document.createElement("select");
-    menu.name = site.cornerKey;
-    menu.add(new Option("Top right", "top-right"));
-    menu.add(new Option("Top left", "top-left"));
-    menu.add(new Option("Bottom right", "bottom-right"));
-    menu.add(new Option("Bottom left", "bottom-left"));
-    menu.onchange = () => chrome.storage.local.set({ [menu.name]: menu.value });
-    label.append(menu);
-    controls.append(label);
-  }
+
+  const label = document.createElement("label");
+  label.textContent = "Timer Location";
+  const menu = document.createElement("select");
+  menu.name = site.cornerKey;
+  menu.add(new Option("Top right", "top-right"));
+  menu.add(new Option("Top left", "top-left"));
+  menu.add(new Option("Bottom right", "bottom-right"));
+  menu.add(new Option("Bottom left", "bottom-left"));
+  menu.onchange = () => chrome.storage.local.set({ [menu.name]: menu.value });
+  label.append(menu);
+  controls.append(label);
   render();
 }
 
@@ -58,8 +57,7 @@ async function render() {
   controls.disabled = reset.disabled = blocked.checked;
   const count = site.features.filter(([id]) => saved[id]).length;
   if (blocked.checked) summary.textContent = `${site.name} is blocked`;
-  else if (site.timerKey) summary.textContent = `${count} of ${site.features.length} switches on`;
-  else summary.textContent = `Hiding ${count} of ${site.features.length} features`;
+  else summary.textContent = `${count} of ${site.features.length} switches on`;
 }
 
 for (const button of buttons) button.onclick = () => select(button.dataset.host);

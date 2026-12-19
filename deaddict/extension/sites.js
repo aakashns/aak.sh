@@ -1,14 +1,14 @@
 globalThis.deaddictSites = (() => {
   const youtube = {
     "Watching": [
-      ["related", "Hide Recommended Videos", true, "ytd-watch-flexy #related, ytd-watch-grid #related, #related ytd-watch-next-secondary-results-renderer"],
-      ["comments", "Hide Comments", false, "ytd-watch-flexy #comments, ytd-comments#comments, ytd-watch-grid #comments"],
-      ["chat", "Hide Live Chat", false, "ytd-watch-flexy #chat-container, ytd-live-chat-frame"],
-      ["end", "Hide End Screen Suggestions", true, ".ytp-ce-element, .ytp-endscreen-content, .ytp-autonav-endscreen-upnext-container"]
+      ["related", "Hide Recommended Videos", "ytd-watch-flexy #related, ytd-watch-grid #related, #related ytd-watch-next-secondary-results-renderer"],
+      ["comments", "Hide Comments", "ytd-watch-flexy #comments, ytd-comments#comments, ytd-watch-grid #comments"],
+      ["chat", "Hide Live Chat", "ytd-watch-flexy #chat-container, ytd-live-chat-frame"],
+      ["end", "Hide End Screen Suggestions", ".ytp-ce-element, .ytp-endscreen-content, .ytp-autonav-endscreen-upnext-container"]
     ],
     "Browsing": [
-      ["home", "Hide Home Feed", true, "ytd-browse[page-subtype='home']"],
-      ["shorts", "Hide Shorts", true, `
+      ["home", "Hide Home Feed", "ytd-browse[page-subtype='home']"],
+      ["shorts", "Hide Shorts", `
         ytd-reel-shelf-renderer, ytd-shorts, ytd-rich-section-renderer:has([is-shorts]),
         ytd-rich-item-renderer:has(a[href^="/shorts/"]),
         ytd-video-renderer:has(a[href^="/shorts/"]),
@@ -16,20 +16,17 @@ globalThis.deaddictSites = (() => {
         ytd-mini-guide-entry-renderer:has(a[href^="/shorts"]),
         yt-tab-shape[tab-title="Shorts"], yt-shorts-lockup-view-model,
         ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2`],
-      ["subscriptions", "Hide Subscriptions Feed", false, "ytd-browse[page-subtype='subscriptions']"],
-      ["notifications", "Hide Notification Bell", false, "ytd-notification-topbar-button-renderer"],
-      ["suggestions", "Hide Search Suggestions", false, ".ytSearchboxComponentSuggestionsContainer, .ytSearchboxComponentSuggestionsContainerWrapper, .gstl_50, yt-searchbox [role='listbox']"]
+      ["subscriptions", "Hide Subscriptions Feed", "ytd-browse[page-subtype='subscriptions']"],
+      ["notifications", "Hide Notification Bell", "ytd-notification-topbar-button-renderer"],
+      ["suggestions", "Hide Search Suggestions", ".ytSearchboxComponentSuggestionsContainer, .ytSearchboxComponentSuggestionsContainerWrapper, .gstl_50, yt-searchbox [role='listbox']"]
     ]
   };
 
   function newsSite(name, prefix, comments, pointsLabel) {
     return site(name, {
       "Browsing": [
-        [prefix + "Comments", "Hide Comments", false, comments],
-        [prefix + "Points", pointsLabel, false, ".score"]
-      ],
-      "Time today": [
-        [prefix + "Timer", "Show Timer", false]
+        [prefix + "Comments", "Hide Comments", comments],
+        [prefix + "Points", pointsLabel, ".score"]
       ]
     }, prefix + "Blocked", prefix + "Timer");
   }
@@ -46,17 +43,18 @@ globalThis.deaddictSites = (() => {
     "Hide Upvote Counts");
 
   function site(name, groups, blockKey, timerKey) {
+    groups["Time today"] = [[timerKey, "Show Timer"]];
     const features = Object.values(groups).flat();
-    const defaults = Object.fromEntries(features.map(([id, , enabled]) => [id, enabled]));
-    defaults[blockKey] = false;
-    const cornerKey = timerKey && timerKey + "Corner";
-    if (cornerKey) defaults[cornerKey] = "top-right";
+    const defaults = Object.fromEntries(features.map(([id]) => [id, true]));
+    defaults[blockKey] = true;
+    const cornerKey = timerKey + "Corner";
+    defaults[cornerKey] = "top-right";
     return { name, groups, features, defaults, blockKey, timerKey, cornerKey };
   }
 
   // Keep YouTube's original storage keys across upgrades.
   return {
-    "www.youtube.com": site("YouTube", youtube, "blocked"),
+    "www.youtube.com": site("YouTube", youtube, "blocked", "youtubeTimer"),
     "news.ycombinator.com": hackerNews,
     "lobste.rs": lobsters
   };

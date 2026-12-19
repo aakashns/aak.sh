@@ -50,12 +50,12 @@ if (!globalThis.deaddictAttached) {
       location.replace(chrome.runtime.getURL("blocked.html") + "#" + location.href);
       return;
     }
-    let css = features.filter(([id, , , selectors]) => selectors && settings[id])
-      .map(([, , , selectors]) => `${selectors} { display: none !important; }`)
+    let css = features.filter(([id, , selectors]) => selectors && settings[id])
+      .map(([, , selectors]) => `${selectors} { display: none !important; }`)
       .join("\n");
     // Lobsters puts the number inside the vote button. Keep its ::before arrow usable.
     if (settings.lobstersPoints) css += ".upvoter { font-size: 0 !important; }";
-    if (timerKey && settings[timerKey]) {
+    if (settings[timerKey]) {
       timer ??= globalThis.deaddictTimer();
       timer.setCorner(settings[cornerKey]);
     }

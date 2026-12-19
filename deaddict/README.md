@@ -16,25 +16,22 @@ To update, replace the files in the same folder, click **Reload** on Deaddict’
 
 With Playwright and its Chromium browser installed, run `node --test deaddict/test-extension.cjs` from the repository root. The test uses a temporary browser profile and local fixtures for all three sites.
 
+## Defaults and daily timers
+
+Every switch starts on, including **Block**. Each site opens on a black screen and YouTube playback stops. Turn off **Block** for a site to return to your original tabs and adjust its other switches. **Restore Defaults** turns every switch back on for that site, blocks it again and resets the timer location to the top right.
+
+**Show Timer** displays today’s focused time for each site in translucent red text. It grows steadily to half the window width at three hours and stays that wide as it keeps counting. Use **Timer Location** to choose any corner.
+
+Only visible, focused, unblocked pages count while **Show Timer** is on. The total carries across tabs and page loads for that site and starts over at local midnight.
+
 ## Hacker News and Lobsters
 
-Open the popup on [Hacker News](https://news.ycombinator.com/) or [Lobsters](https://lobste.rs/) to see that site’s switches. You can also select either site from any tab. Each site starts with all four switches off.
-
-- **Block Hacker News** or **Block Lobsters** replaces the site in open and new tabs. Unblocking restores the original pages and switches.
 - **Hide Comments** hides discussion links, comment feeds, threads and reply forms. Story links and post text remain available.
 - **Hide Points** or **Hide Upvote Counts** hides scores while keeping the vote arrows.
-- **Show Timer** shows today’s time in translucent red text. It counts only while the page is visible and focused with the timer on. The total carries across tabs and page loads for that site and starts over at local midnight.
-- **Timer Location** places the timer in any corner. Each site starts at the top right.
-
-**Restore Defaults** resets the switches and timer location for the selected site.
 
 ## YouTube
 
-By default, Deaddict hides the home feed, Shorts, recommended videos beside the player, and end screen suggestions. Opening a Shorts link sends you to YouTube Home. Search and regular video links still work.
-
-You can also hide the subscriptions feed, notification bell, search suggestions, comments, and live chat. **Restore Defaults** returns to the original four selections.
-
-Turn on **Block YouTube** to stop playback and replace YouTube in open and new tabs with a black screen that says “YouTube is blocked”. The other controls are disabled until you turn it off. Turning it off reopens the original URLs with your previous selections.
+Once you unblock YouTube, Deaddict hides the home and subscriptions feeds, Shorts, recommendations beside the player, end screen suggestions, the notification bell, search suggestions, comments and live chat. Opening a hidden Shorts link sends you to YouTube Home. Search and regular video links still work.
 
 The YouTube controls target desktop www.youtube.com. It hides page elements and leaves YouTube’s autoplay setting alone. YouTube layout experiments can affect individual controls.
 
