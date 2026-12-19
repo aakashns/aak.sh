@@ -10,7 +10,7 @@ globalThis.deaddictTimer = () => {
     all: initial; position: fixed; z-index: 2147483647;
     pointer-events: none; user-select: none; color: #f00; opacity: .72;
     font: bold 34px/1.1 Arial, sans-serif; font-variant-numeric: tabular-nums;
-    width: max-content; -webkit-text-stroke: .09em white; paint-order: stroke fill;
+    width: max-content; -webkit-text-stroke: 1px white; paint-order: stroke fill;
     text-shadow: 0 1px 3px #0006;`;
   host.attachShadow({ mode: "closed" }).append(display);
 

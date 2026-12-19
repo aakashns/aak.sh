@@ -243,7 +243,7 @@ test("The timer counts focused time, persists across pages and pauses when off",
   assert.equal(style.backgroundColor, "rgba(0, 0, 0, 0)");
   assert.equal(style.pointerEvents, "none");
   assert.ok(Number(style.opacity) > 0 && Number(style.opacity) < 1);
-  assert.ok(parseFloat(style.webkitTextStrokeWidth) > 0);
+  assert.equal(style.webkitTextStrokeWidth, "1px");
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).paddingTop), "0px");
   assert.match(text, /^0:00:\d\d$/);
   assert.notEqual(text, "0:00:00");
@@ -324,7 +324,9 @@ test("YouTube timer grows to half the viewport in three hours and stays visible 
   const midway = await at(1.5);
   assert.match(midway.text, /^1:30:/);
   assert.ok(Math.abs(midway.width - (start.width + half) / 2) < 1);
-  assert.ok(Math.abs((await at(3)).width - half) < 1);
+  const threeHours = await at(3);
+  assert.ok(Math.abs(threeHours.width - half) < 1);
+  assert.equal(threeHours.webkitTextStrokeWidth, "1px");
   assert.ok(Math.abs((await at(10)).width - half) < 1);
   await page.setViewportSize({ width: 900, height: 600 });
   assert.ok(Math.abs((await read()).width - 450) < 1);
