@@ -80,3 +80,5 @@ chrome.runtime.onConnect.addListener(port => {
 
 chrome.tabs.onActivated.addListener(() => refresh());
 chrome.windows.onFocusChanged.addListener(() => refresh());
+// The page can disconnect before its window closes, with no later focus event.
+chrome.windows.onRemoved.addListener(() => refresh());

@@ -356,6 +356,14 @@ test("YouTube timer grows to half the viewport in three hours and stays visible 
 });
 
 test("Only the foreground window counts when unblocking two tabs of one site", async t => {
+  await checkWindowHandoff(t, false);
+});
+
+test("Closing a window after its timer disconnected resumes the remaining window", async t => {
+  await checkWindowHandoff(t, true);
+});
+
+async function checkWindowHandoff(t, disconnectFirst) {
   const { context, worker, popup } = await launch(t);
   const home = "https://lobste.rs/";
   await context.route(home + "**", route => route.fulfill({ contentType: "text/html", body: "Story" }));
@@ -377,8 +385,16 @@ test("Only the foreground window counts when unblocking two tabs of one site", a
   const later = await read(second);
   assert.ok(later.text > running.text);
 
+  if (disconnectFirst) {
+    // Force the page to disconnect while its window is still in front.
+    await second.goto("about:blank");
+    await popup.waitForFunction(async () => {
+      const key = "lobste.rs.today";
+      return (await chrome.storage.local.get(key))[key]?.total >= 1000;
+    });
+  }
   await worker.evaluate(id => chrome.windows.remove(id), secondId);
   await first.bringToFront();
   await first.waitForTimeout(1200);
   assert.ok((await read(first)).text > later.text);
-});
+}
