@@ -1,6 +1,6 @@
-import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.3.2";
-import { offerReminder } from "./reminders.js?v=0.3.2";
-import { actionFrom, active, dateFor, localDay, remove, toggle } from "./checklist.js?v=0.3.2";
+import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.4.0";
+import { offerReminder } from "./reminders.js?v=0.4.0";
+import { actionFrom, active, dateFor, localDay, remove, streaks, toggle } from "./checklist.js?v=0.4.0";
 
 const $ = selector => document.querySelector(selector);
 const pageSize = 14;
@@ -172,19 +172,28 @@ function setOutcome(row, outcome) {
   }
 }
 
-async function record(id, day, outcome, row, count) {
+function updateStreaks(item, labels) {
+  for (const [day, length] of streaks(item, today - daysShown, today)) {
+    const label = labels.get(day);
+    const text = length ? length + "-day streak" : "";
+    if (label.textContent !== text) label.textContent = text;
+  }
+}
+
+async function record(id, day, outcome, row, count, labels) {
   let item;
   const saved = await save(next => {
     item = next.find(entry => entry.id === id);
     if (item) toggle(item, day, outcome);
   });
   if (!saved) return;
-  if (!item || !active(item, day)) return render();
+  if (!item || !active(item, day) || !row.isConnected) return render();
   setOutcome(row, item.outcomes[day]);
+  updateStreaks(item, labels);
   updateCount(count, day, items.filter(entry => active(entry, day)));
 }
 
-function renderRows(container, day, count) {
+function renderRows(container, day, count, streakLabels) {
   const list = items.filter(item => active(item, day));
   container.replaceChildren();
   updateCount(count, day, list);
@@ -195,15 +204,17 @@ function renderRows(container, day, count) {
   for (const item of list) {
     const row = $("#row").content.firstElementChild.cloneNode(true);
     const action = row.querySelector(".action");
-    action.textContent = "Do not " + item.action;
+    action.querySelector("span").textContent = "Do not " + item.action;
     action.onclick = () => edit(item.id, day);
+    const labels = streakLabels.get(item.id);
+    labels.set(day, action.querySelector(".streak"));
     setOutcome(row, item.outcomes[day]);
     for (const vote of row.querySelectorAll(".vote")) {
       const outcome = vote.dataset.outcome;
       const label = outcome === "avoided" ? "I avoided it" : "I did it";
       vote.setAttribute("aria-label", label + ", " + item.action);
       vote.title = label;
-      vote.onclick = () => record(item.id, day, outcome, row, count);
+      vote.onclick = () => record(item.id, day, outcome, row, count, labels);
     }
     container.append(row);
   }
@@ -214,7 +225,8 @@ function render() {
   today = localDay();
   $("time").textContent = todayFormat.format(dateFor(today));
   $("time").dateTime = dateFor(today).toISOString().slice(0, 10);
-  const hasItems = renderRows($("#rows"), today, $(".progress strong")) > 0;
+  const streakLabels = new Map(items.map(item => [item.id, new Map()]));
+  const hasItems = renderRows($("#rows"), today, $(".progress strong"), streakLabels) > 0;
   $("#welcome").hidden = hasItems;
   $("#legend").hidden = !hasItems;
   $("#today-list").classList.toggle("empty", !hasItems);
@@ -228,9 +240,10 @@ function render() {
     heading.append(pastFormat.format(dateFor(day)), count);
     const list = document.createElement("div");
     list.className = "list";
-    renderRows(list, day, count);
+    renderRows(list, day, count, streakLabels);
     $("#days").append(heading, list);
   }
+  for (const item of items) updateStreaks(item, streakLabels.get(item.id));
   $("#more").hidden = today - daysShown <= start;
 }
 

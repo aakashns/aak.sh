@@ -117,10 +117,69 @@ test("daily responses, missed days, reflections, and removal across spring DST",
   assert.equal(await page.locator("#rows .row").count(), 0);
   assert.deepEqual(await page.locator("#days .row").evaluateAll(rows =>
     rows.map(row => row.dataset.outcome)), ["", "avoided"]);
+  assert.deepEqual(await page.locator("#days .streak").allTextContents(), ["", "1-day streak"]);
   await page.clock.fastForward(16 * 86400000);
   assert.equal(await page.locator("#days h3").count(), 14);
   await page.click("#more");
   assert.equal(await page.locator("#days h3").count(), 18);
+});
+
+test("streaks carry into Today, follow corrections across History pages and break on missed days", async t => {
+  const page = await open(t);
+  await page.clock.install({ time: new Date("2026-03-08T05:01:00Z") });
+  await page.goto(url);
+  const today = Date.UTC(2026, 2, 8) / 86400000;
+  const outcomes = {};
+  for (let i = 1; i <= 16; i++) outcomes[today - i] = "avoided";
+  await page.evaluate(items => localStorage.setItem("donot.items.v1", JSON.stringify(items)), [
+    { id: "a", action: "hit snooze", start: today - 16, outcomes },
+    { id: "b", action: "order takeout", start: today, outcomes: {} },
+  ]);
+  await page.reload();
+  await unlock(page, true);
+
+  const current = page.locator("#rows .row").first();
+  const up = current.locator(".vote:not(.down)");
+  const down = current.locator(".vote.down");
+  const past = page.locator("#days .row");
+  const streak = (row, days) => row
+    .getByText(days + "-day streak", { exact: true }).waitFor();
+  await streak(current, 16);
+  await streak(past.last(), 3);
+  await up.click();
+  await streak(current, 17);
+  await down.click();
+  await current.locator(".streak").waitFor({ state: "hidden" });
+  await down.click();
+  await streak(current, 16);
+  await up.click();
+  await streak(current, 17);
+  await up.click();
+  await streak(current, 16);
+
+  await page.click("#more");
+  await streak(past.last(), 1);
+  await past.nth(14).locator(".down.vote").click();
+  await streak(current, 14);
+  await streak(past.first(), 14);
+  await past.nth(14).locator(".streak").waitFor({ state: "hidden" });
+  await streak(past.last(), 1);
+  await past.nth(14).locator(".vote:not(.down)").click();
+  await streak(current, 16);
+  assert.ok(await page.locator("#rows .streak").last().isHidden());
+
+  await page.clock.fastForward(23 * 3600000);
+  await current.locator(".streak").waitFor({ state: "hidden" });
+  assert.ok(await past.first().locator(".streak").isHidden());
+  await streak(past.nth(2), 16);
+  await up.click();
+  await streak(current, 1);
+  await page.reload();
+  await unlock(page);
+  await streak(current, 1);
+  await past.first().locator(".vote:not(.down)").click();
+  await streak(current, 18);
+  await streak(past.first(), 17);
 });
 
 test("installed assets, Home Screen instructions, and offline editing", async t => {
