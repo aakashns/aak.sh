@@ -67,6 +67,9 @@ chrome.storage.local.onChanged.addListener(changes => {
   if (site && Object.keys(changes).some(id => id in site.defaults)) render();
 });
 
+// Notify the timer when the popup opens and closes, even if the tab stays active.
+chrome.runtime.connect({ name: "popup" });
+
 // A blocked tab carries the original URL in its fragment.
 chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
   const url = tab?.url ?? "";

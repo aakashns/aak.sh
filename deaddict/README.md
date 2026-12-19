@@ -14,15 +14,17 @@ Block YouTube, Hacker News or Lobsters in Chrome, or hide individual distraction
 
 To update, replace the files in the same folder, click **Reload** on Deaddict’s card in `chrome://extensions`. When upgrading from 0.1.0, refresh existing YouTube tabs once to clear old styles.
 
-With Playwright and its Chromium browser installed, run `node --test deaddict/test-extension.cjs` from the repository root. The test uses a temporary browser profile and local fixtures for all three sites.
+With Playwright and its Chromium browser installed, run `node --test deaddict/test-extension.cjs` from the repository root. The tests use temporary browser profiles and local fixtures for all three sites. They also run on pull requests.
+
+The background worker tracks one active timer across all windows. A visible page connects while its timer is enabled and renders the total locally each second. The worker saves elapsed time every 15 seconds and when the active timer changes. It finishes saving the previous interval before starting the next one.
 
 ## Defaults and daily timers
 
-Every switch starts on, including **Block**. Each site opens on a black screen and YouTube playback stops. Turn off **Block** for a site to return to your original tabs and adjust its other switches. **Restore Defaults** turns every switch back on for that site, blocks it again and resets the timer location to the top right.
+Every switch starts on, including **Block**. Each site opens on a black screen and YouTube playback stops. Turn off **Block** for a site to return to your original tabs and adjust its other switches. **Restore Defaults** turns every switch back on for that site, blocks it again and resets the timer location to the bottom left.
 
 **Show Timer** displays today’s focused time for each site in translucent red text. It grows steadily to half the window width at three hours and stays that wide as it keeps counting. Use **Timer Location** to choose any corner.
 
-Only visible, focused, unblocked pages count while **Show Timer** is on. The total carries across tabs and page loads for that site and starts over at local midnight.
+With **Show Timer** on, only the visible, unblocked tab in the foreground window counts. The timer keeps running while you use Deaddict’s popup. The total carries across tabs and page loads for that site and starts over at local midnight.
 
 ## Hacker News and Lobsters
 
