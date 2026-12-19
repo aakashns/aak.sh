@@ -64,6 +64,37 @@ test("first launch explains Do Not before setup and skips the intro once protect
   assert.equal(await page.textContent("#gate-title"), "Unlock Do Not");
   assert.ok(await page.isHidden("#intro"));
   assert.ok(await page.isHidden("#repeat"));
+  await page.keyboard.type(code);
+  await page.keyboard.press("Enter");
+  await page.locator("main").waitFor();
+  await page.click("#lock");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "code");
+});
+
+test("the unlock form fits above the install banner on short screens", async t => {
+  const page = await open(t);
+  await page.goto(url);
+  await start(page);
+  await page.reload();
+  await page.locator("#gate").waitFor();
+  // Simulate a keyboard that leaves the layout viewport at its original height.
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, "height", { value: 365, configurable: true });
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  const button = await page.locator("#enter").boundingBox();
+  assert.ok(button.y + button.height < 365);
+  await page.evaluate(() => {
+    delete visualViewport.height;
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  for (const [width, height] of [[320, 568], [390, 420], [640, 360]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => document.documentElement.scrollHeight === innerHeight);
+    const unlock = await page.locator("#enter").boundingBox();
+    const banner = await page.locator("#install").boundingBox();
+    assert.ok(unlock.y + unlock.height < banner.y);
+  }
 });
 
 test("daily responses, missed days, reflections, and removal across spring DST", async t => {
